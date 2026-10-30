@@ -1,4 +1,4 @@
-"""Losses, checked against numbers worked out by hand in docs/CODEBASE.md."""
+"""Losses, checked against numbers worked out by hand."""
 
 import pytest
 import torch

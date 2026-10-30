@@ -1,4 +1,4 @@
-"""Recast permissive public datasets as typed questions. Licences are listed in docs/data-licences.md.
+"""Recast permissive public datasets as typed questions.
 
 Each recaster takes a row limit and an rng and returns Question objects. The instruction wording varies so the
 model cannot learn one fixed schema per source.
