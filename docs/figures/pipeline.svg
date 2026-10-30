@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" font-family="Source Sans 3, Lato, system-ui, -apple-system, Segoe UI, sans-serif" role="img" aria-label="The nanoJev pipeline from raw data to evaluation">
+  <rect width="860" height="470" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7781"/></marker>
+  </defs>
+  <g font-size="13" fill="#57606a" font-weight="600">
+    <text x="30" y="30">Data</text>
+    <text x="300" y="30">Training</text>
+    <text x="620" y="30">Measuring</text>
+  </g>
+  <g fill="#f6f8fa" stroke="#d0d7de">
+    <rect x="30" y="50" width="220" height="62" rx="6"/>
+    <rect x="30" y="150" width="220" height="62" rx="6"/>
+    <rect x="30" y="250" width="220" height="62" rx="6"/>
+    <rect x="30" y="350" width="220" height="62" rx="6"/>
+    <rect x="620" y="150" width="210" height="62" rx="6"/>
+    <rect x="620" y="250" width="210" height="62" rx="6"/>
+    <rect x="620" y="350" width="210" height="62" rx="6"/>
+  </g>
+  <g fill="#ddf4ff" stroke="#1f6feb">
+    <rect x="300" y="50" width="270" height="62" rx="6"/>
+    <rect x="300" y="250" width="270" height="62" rx="6"/>
+  </g>
+  <g fill="#f6f8fa" stroke="#d0d7de">
+    <rect x="300" y="150" width="270" height="62" rx="6"/>
+  </g>
+  <g fill="#1f2328" font-size="15" font-weight="600">
+    <text x="42" y="76">Web text</text>
+    <text x="42" y="176">Public datasets</text>
+    <text x="42" y="276">Synthetic states</text>
+    <text x="42" y="376">Teacher soft labels</text>
+    <text x="312" y="76">MLM pretraining from random weights</text>
+    <text x="312" y="176">Ettin checkpoint</text>
+    <text x="312" y="276">Decision training</text>
+    <text x="632" y="176">typed-decisions, general</text>
+    <text x="632" y="276">Probes and latency</text>
+    <text x="632" y="376">JevBench public split</text>
+  </g>
+  <g fill="#57606a" font-size="13">
+    <text x="42" y="96">pretrain/tokenize_shards.py</text>
+    <text x="42" y="196">data/recast.py</text>
+    <text x="42" y="296">data/synth_generate.py</text>
+    <text x="42" y="396">data/teacher_label.py, calibrate.py</text>
+    <text x="312" y="96">pretrain/train.py</text>
+    <text x="312" y="196">the control: only the weights differ</text>
+    <text x="312" y="296">decision/train.py, the same for both</text>
+    <text x="632" y="196">evals/typed_decisions.py, general.py</text>
+    <text x="632" y="296">evals/probes.py, latency.py</text>
+    <text x="632" y="396">evals/jevbench_adapter.py</text>
+  </g>
+  <g fill="none" stroke="#6e7781" stroke-width="1.5">
+    <path d="M250 81H296" marker-end="url(#a)"/>
+    <path d="M435 112V246" marker-end="url(#a)" stroke-dasharray="0"/>
+    <path d="M250 181H270V270H296" marker-end="url(#a)"/>
+    <path d="M250 281H296" marker-end="url(#a)"/>
+    <path d="M250 381H270V292H296" marker-end="url(#a)"/>
+    <path d="M570 281H595V181H616" marker-end="url(#a)"/>
+    <path d="M570 281H616" marker-end="url(#a)"/>
+    <path d="M570 281H595V381H616" marker-end="url(#a)"/>
+  </g>
+  <text x="300" y="360" font-size="13" fill="#57606a">Blue boxes are the two training steps. Gates in scripts/check_gates.py</text>
+  <text x="300" y="378" font-size="13" fill="#57606a">stop the run if a stage fails its check.</text>
+</svg>

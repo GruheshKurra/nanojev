@@ -1,0 +1,41 @@
+[project]
+name = "nanojev"
+version = "0.1.0"
+description = "A small encoder pretrained from scratch and trained into a Jev-style typed-decision model"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+dependencies = [
+    "torch==2.8.0",
+    "transformers>=4.56,<5",
+    "tokenizers>=0.21",
+    "datasets>=3.6,<5",
+    "numpy>=2.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "scikit-learn>=1.5",
+    "matplotlib>=3.9",
+    "wandb>=0.19",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"

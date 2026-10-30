@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" font-family="Source Sans 3, Lato, system-ui, -apple-system, Segoe UI, sans-serif" role="img" aria-label="One question laid out as tokens, with each option marker producing one logit">
+  <rect width="860" height="300" fill="#ffffff"/>
+  <g font-size="13" font-weight="600" text-anchor="middle">
+    <g fill="#f6f8fa" stroke="#d0d7de">
+      <rect x="20" y="40" width="60" height="44"/>
+      <rect x="80" y="40" width="170" height="44"/>
+      <rect x="250" y="40" width="50" height="44"/>
+      <rect x="300" y="40" width="130" height="44"/>
+      <rect x="430" y="40" width="50" height="44"/>
+      <rect x="545" y="40" width="90" height="44"/>
+      <rect x="700" y="40" width="90" height="44"/>
+      <rect x="790" y="40" width="50" height="44"/>
+    </g>
+    <g fill="#ddf4ff" stroke="#1f6feb">
+      <rect x="480" y="40" width="65" height="44"/>
+      <rect x="635" y="40" width="65" height="44"/>
+    </g>
+    <g fill="#1f2328" stroke="none">
+      <text x="50" y="67">[CLS]</text>
+      <text x="165" y="67">state</text>
+      <text x="275" y="67">[SEP]</text>
+      <text x="365" y="67">question</text>
+      <text x="455" y="67">[SEP]</text>
+      <text x="512" y="67">[OPT]</text>
+      <text x="590" y="67">option 1</text>
+      <text x="667" y="67">[OPT]</text>
+      <text x="745" y="67">option 2</text>
+      <text x="815" y="67">[SEP]</text>
+    </g>
+  </g>
+  <g font-size="14" fill="#1f2328">
+    <g fill="#f6f8fa" stroke="#d0d7de">
+      <rect x="20" y="118" width="820" height="36" rx="4"/>
+    </g>
+    <text x="430" y="141" text-anchor="middle" stroke="none">Encoder: one hidden vector per token</text>
+    <g fill="none" stroke="#1f6feb" stroke-width="1.5">
+      <path d="M512 84V118"/>
+      <path d="M667 84V118"/>
+      <path d="M512 154V184"/>
+      <path d="M667 154V184"/>
+    </g>
+    <g fill="#ddf4ff" stroke="#1f6feb">
+      <rect x="440" y="184" width="144" height="36" rx="4"/>
+      <rect x="595" y="184" width="144" height="36" rx="4"/>
+    </g>
+    <text x="512" y="207" text-anchor="middle" stroke="none">shared linear → 3.2</text>
+    <text x="667" y="207" text-anchor="middle" stroke="none">shared linear → 1.7</text>
+    <text x="589" y="256" text-anchor="middle" font-weight="600" stroke="none">softmax → 0.82, 0.18</text>
+    <text x="20" y="207" fill="#57606a" stroke="none">Only the marker positions are read. Everything else is context.</text>
+    <text x="20" y="256" fill="#57606a" stroke="none">Logits here are illustrative.</text>
+  </g>
+</svg>

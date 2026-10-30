@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Start a command in a named tmux session with a log file.
+# Usage: scripts/tmux_job.sh poc scripts/run_all.sh configs/poc.yaml
+set -euo pipefail
+
+name=$1
+shift
+mkdir -p logs
+# printf %q keeps each argument's quoting when the command is rebuilt as shell text.
+command=$(printf '%q ' "$@")
+tmux new-session -d -s "$name" "set -o pipefail; $command 2>&1 | tee -a logs/$name.log; code=\$?; echo; echo job ended with code \$code; exec bash"
+echo "watch it:     tmux attach -t $name"
+echo "read only:    tmux attach -r -t $name"
+echo "log file:     logs/$name.log"

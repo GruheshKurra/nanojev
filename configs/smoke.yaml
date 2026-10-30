@@ -1,0 +1,93 @@
+# Tiny run that passes through every stage, to catch crashes before paying for the POC.
+# Its scores mean nothing, so every gate threshold is switched off.
+run_name: smoke
+seed: 1234
+paths:
+  root: /workspace/nanojev/smoke
+  results: results/smoke
+tokenizer: jhu-clsp/ettin-encoder-17m
+encoder:
+  hidden_size: 256
+  intermediate_size: 384
+  num_hidden_layers: 7
+  num_attention_heads: 4
+control:
+  backbone: "ettin:jhu-clsp/ettin-encoder-17m"
+jevbench:
+  repo: /workspace/jevbench
+  ref: 609a664e81f46e03731600bd7bd9f1b7a61257c5
+pretrain:
+  sources:
+    - {name: HuggingFaceFW/fineweb-edu, config: default, split: train, text: text, weight: 0.9}
+    - {name: wikimedia/wikipedia, config: 20231101.en, split: train, text: text, weight: 0.1}
+  shuffle_buffer: 1000
+  tokens_per_shard: 2000000
+  val_tokens: 200000
+  stages:
+    - {context: 256, tokens: 3000000, batch_size: 32}
+    - {context: 512, tokens: 500000, batch_size: 16}
+  mask_prob: 0.3
+  lr: 0.0003
+  weight_decay: 0.1
+  warmup_frac: 0.02
+  decay_frac: 0.2
+  final_lr_frac: 0.02
+  grad_clip: 1.0
+  num_workers: 2
+  peak_flops: 300000000000000
+  log_every_steps: 10
+  eval_every_tokens: 1000000
+  val_batches: 5
+  snapshot_every_tokens: 1000000
+  checkpoint_minutes: 5
+data:
+  recast_limits:
+    commonsense_qa: 100
+    snli: 100
+    boolq: 100
+    clinc_oos: 100
+    go_emotions: 100
+    civil_comments: 100
+  synth:
+    num_states: 40
+    temperature: 0.9
+    max_tokens: 1500
+  calibration_questions: 100
+  teachers:
+    - name: qwen3_30b_w4a16
+      repo: RedHatAI/Qwen3-30B-A3B-quantized.w4a16
+      max_model_len: 4096
+      gpu_memory_utilization: 0.85
+      seed: 1234
+  holdout_families:
+    - toxicity
+  val_fraction: 0.1
+decision:
+  max_len: 768
+  batch_size: 8
+  eval_batch_size: 32
+  num_workers: 2
+  weight_decay: 0.01
+  grad_clip: 1.0
+  shared_option_budget: 256
+  td_val_fraction: 0.1
+  log_every_steps: 5
+  eval_every_steps: 20
+  checkpoint_minutes: 5
+  losses:
+    soft_weight: 1.0
+    hard_weight: 1.0
+    rps_weight: 1.0
+    consistency_weight: 0.5
+    rlcd_sigma: 1.0
+    rlcd_samples: 8
+  stages:
+    - {name: distill, steps: 30, lr: 0.00005, rlcd_weight: 0.0}
+    - {name: rlcd, steps: 10, lr: 0.00002, rlcd_weight: 0.2}
+  td_finetune: {name: td, steps: 10, lr: 0.00001, rlcd_weight: 0.0}
+gates:
+  laya_reported_accuracy: 0.766
+  laya_tolerance_points: 100.0
+  glue_gap_points_max: 100.0
+  teacher_ece_max: 1.0
+  control_min_accuracy: 0.0
