@@ -17,6 +17,7 @@
 - The deadline now carries 20% contingency on GPU time and 90 seconds of provider lag. Spend can never be reconciled below the ledger's worst case. Forecasts use the slowest of the last three windows instead of a permanent maximum.
 - Ledger writes and publications are fsynced. A torn last ledger line is skipped. A checkpoint cursor is published only after its durations validate.
 - The study hash covers only result-affecting code, lock file and config. The corpus cache moved to a shared, content-keyed folder.
+- Raised the mini decision length from 512 to 640 tokens after the prepare audit found 103 inputs up to 632 tokens long. See the PRD amendment.
 - Typo views rotate through four misspellings. Declared scipy. `mini_checks.sh unit` runs locally with `PYTHON`. `tmux_job.sh` checks session names.
 - Legacy: stages resume, Gate 0 checks Laya first, Gate C uses a held-out quarter of validation, renaming is back, `--no_consistency` uses no views, the scorer revision is pinned throughout, and SNLI premises stay in one split.
 - 144 local CPU tests pass. Stop test on 19 December 2026: community RTX 3070 pod `25c8eiyelqorvs` at 0.13 USD/h, about 0.01 USD, deleted afterwards. `stopAt` stopped it on time, and its own key stopped it but got 403 on a `stopAt` change.

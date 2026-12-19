@@ -27,7 +27,7 @@ pretrain:
   final_lr_frac: 0.02
   grad_clip: 1.0
 decision:
-  max_len: 512
+  max_len: 640
   batch_size: 16
   eval_batch_size: 16
   epochs: 3
