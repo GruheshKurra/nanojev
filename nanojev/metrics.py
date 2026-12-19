@@ -7,8 +7,16 @@ import numpy as np
 
 def score_one(p, g):
     """One decision. p and g are probability lists in the same option order."""
+    if (
+        len(p) != len(g)
+        or len(p) < 2
+        or any(not 0 <= v <= 1 for v in (*p, *g))
+        or abs(sum(p) - 1) > 1e-4
+        or abs(sum(g) - 1) > 1e-4
+    ):
+        raise ValueError("expected matched finite probability vectors")
     total = sum(p)
-    p = [v / total for v in p] if total > 0 else [1.0 / len(p)] * len(p)
+    p = [v / total for v in p]
     predicted, gold = p.index(max(p)), g.index(max(g))
     kl = sum(gi * math.log(gi / max(pi, 1e-9)) for gi, pi in zip(g, p) if gi > 0)
     brier = sum((pi - gi) ** 2 for pi, gi in zip(p, g))
@@ -19,6 +27,14 @@ def score_one(p, g):
 def ece(correct, confidence, bins=10):
     """Top-label ECE with equal-width bins. Empty bins are dropped."""
     correct, confidence = np.asarray(correct, dtype=float), np.asarray(confidence, dtype=float)
+    if (
+        not correct.size
+        or correct.shape != confidence.shape
+        or bins < 1
+        or not np.isin(correct, [0, 1]).all()
+        or not ((confidence >= 0) & (confidence <= 1)).all()
+    ):
+        raise ValueError("ECE requires paired non-empty correctness and probability vectors")
     index = np.minimum((confidence * bins).astype(int), bins - 1)
     total = 0.0
     for b in range(bins):
@@ -54,6 +70,10 @@ def auroc(labels, scores):
     """Rank-based AUROC, with ties sharing their average rank."""
     labels = np.asarray(labels, dtype=bool)
     scores = np.asarray(scores, dtype=float)
+    if labels.shape != scores.shape or not np.isfinite(scores).all():
+        raise ValueError("invalid AUROC inputs")
+    if not labels.any() or labels.all():
+        return None
     order = np.argsort(scores)
     sorted_scores = scores[order]
     ranks = np.empty(len(scores))

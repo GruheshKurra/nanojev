@@ -17,16 +17,29 @@ export PATH="$HOME/.local/bin:$PATH"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 df -h /workspace | tail -1
 
-uv sync --group dev
+uv sync --locked --group dev --extra tracking
 
 uv venv .venv-vllm --python 3.12
 uv pip install --python .venv-vllm/bin/python vllm datasets pyyaml tqdm
 
-uv venv .venv-laya --python 3.12
-uv pip install --python .venv-laya/bin/python laya datasets pyyaml tqdm numpy
-
-uv venv .venv-opendecider --python 3.12
-uv pip install --python .venv-opendecider/bin/python opendecider datasets pyyaml tqdm numpy
+# The repo pins neither baseline package. The first setup records the version it installed, and every later setup
+# installs exactly that version or stops.
+versions=/workspace/baseline_versions.txt
+baseline() {
+  local venv=$1 package=$2 spec installed
+  spec=$(grep "^$package==" "$versions" 2>/dev/null || echo "$package")
+  uv venv "$venv" --python 3.12
+  uv pip install --python "$venv/bin/python" "$spec" datasets pyyaml tqdm numpy
+  installed="$package==$("$venv/bin/python" -c "from importlib.metadata import version; print(version('$package'))")"
+  if [[ $spec == *==* && $spec != "$installed" ]]; then
+    echo "$package: recorded $spec but installed $installed" >&2
+    exit 1
+  fi
+  [[ $spec == *==* ]] || echo "$installed" >> "$versions"
+  echo "$installed (recorded in $versions)"
+}
+baseline .venv-laya laya
+baseline .venv-opendecider opendecider
 
 if [ ! -d /workspace/jevbench ]; then
   git clone https://github.com/fstandhartinger/jevbench.git /workspace/jevbench
@@ -35,6 +48,8 @@ git -C /workspace/jevbench fetch --quiet origin
 git -C /workspace/jevbench checkout --quiet "$JEVBENCH_REF"
 
 .venv/bin/python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0), torch.cuda.is_bf16_supported())"
-.venv/bin/python -m pytest -q
+# Legacy and shared tests only.
+.venv/bin/python -m pytest -q tests/test_legacy_stage.py tests/test_pipeline.py tests/test_format.py \
+  tests/test_losses.py tests/test_metrics.py tests/test_model.py
 .venv/bin/ruff check . || echo "lint warnings above; they do not stop setup"
 echo "setup finished"

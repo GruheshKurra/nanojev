@@ -1,5 +1,7 @@
 """Decision model: the encoder plus one shared linear layer that scores each [OPT] marker."""
 
+from pathlib import Path
+
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -28,7 +30,7 @@ class DecisionModel(nn.Module):
 
     def calibrated_probs(self, logits, type_ids, opt_mask):
         scaled = logits / self.temperature[type_ids][:, None]
-        return F.softmax(scaled.masked_fill(~opt_mask, MASKED_LOGIT), dim=-1)
+        return F.softmax(scaled.masked_fill(~opt_mask, -torch.inf), dim=-1)
 
 
 def from_backbone(spec):
@@ -44,7 +46,10 @@ def from_backbone(spec):
 
 
 def save_decision_model(model, path, **extra):
-    torch.save({"model": model.state_dict(), "encoder_config": model.encoder.cfg.to_dict(), **extra}, path)
+    dest = Path(path)
+    temp = dest.with_suffix(".pt.tmp")
+    torch.save({"model": model.state_dict(), "encoder_config": model.encoder.cfg.to_dict(), **extra}, temp)
+    temp.replace(dest)
 
 
 def load_decision_model(path):
@@ -56,15 +61,26 @@ def load_decision_model(path):
 
 def fit_temperature(logits, target, opt_mask, steps=100):
     """Fit one temperature by minimising soft cross-entropy on held-out rows. Returns a float."""
+    if (
+        not logits.numel()
+        or not torch.isfinite(logits).all()
+        or not torch.isfinite(target).all()
+        or (target < 0).any()
+        or (target[~opt_mask] != 0).any()
+        or not torch.allclose(target.sum(-1), torch.ones_like(target[:, 0]), atol=1e-4)
+    ):
+        raise ValueError("invalid calibration inputs")
     log_t = torch.zeros(1, requires_grad=True)
     optimizer = torch.optim.LBFGS([log_t], lr=0.5, max_iter=steps, line_search_fn="strong_wolfe")
 
     def closure():
         optimizer.zero_grad()
-        scaled = (logits / log_t.exp()).masked_fill(~opt_mask, MASKED_LOGIT)
+        scaled = (logits / log_t.clamp(-8, 8).exp()).masked_fill(~opt_mask, torch.finfo(logits.dtype).min)
         loss = -(target * F.log_softmax(scaled, dim=-1)).sum(-1).mean()
         loss.backward()
         return loss
 
     optimizer.step(closure)
-    return float(log_t.exp())
+    if not torch.isfinite(log_t).all():
+        raise ValueError("invalid fitted temperature")
+    return log_t.detach().clamp(-8, 8).exp().item()

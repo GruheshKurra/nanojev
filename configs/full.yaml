@@ -71,9 +71,9 @@ decision:
   max_len: 2048
   batch_size: 32
   eval_batch_size: 64
-  num_workers: 8
   weight_decay: 0.01
   grad_clip: 1.0
+  rename_options: true
   shared_option_budget: 256
   td_val_fraction: 0.1
   log_every_steps: 50
@@ -91,7 +91,7 @@ decision:
     - {name: rlcd, steps: 10000, lr: 0.00002, rlcd_weight: 0.2}
   td_finetune: {name: td, steps: 1000, lr: 0.00001, rlcd_weight: 0.0}
 # PRD gates. Gate A assumes `control.backbone` is pinned to a token-matched Ettin checkpoint.
-# control_min_accuracy applies to control_td, the control fine-tuned on the typed-decisions train split.
+# control_min_accuracy applies to control_td on its Gate C validation half. 0.766 is a test-split figure, a sanity bar only.
 gates:
   laya_reported_accuracy: 0.766
   laya_tolerance_points: 1.0

@@ -22,10 +22,10 @@ def _rows(name, config, split, limit, seed):
     return data, data.select(range(min(limit, len(data))))
 
 
-def _question(i, family, source, qtype, state, text, options, gold=None, target=None):
+def _question(i, family, source, qtype, state, text, options, gold=None, target=None, part=None):
     case = f"{source}-{i}"
     return Question(
-        id=f"{case}/{qtype}",
+        id=f"{case}/{qtype}" if part is None else f"{case}/{part}-{qtype}",
         family=family,
         source=source,
         qtype=qtype,
@@ -58,18 +58,21 @@ def snli(limit, rng):
         Option("neutral", "The premise does not settle the hypothesis."),
         Option("contradiction", "The hypothesis cannot be true given the premise."),
     ]
-    out = []
-    for i, row in enumerate(tqdm(rows, desc="snli")):
+    # One case per premise, so its hypotheses cannot land on both sides of the train and validation split.
+    out, cases, parts = [], {}, {}
+    for row in tqdm(rows, desc="snli"):
         if row["label"] < 0 or len(out) >= limit:
             continue
+        i = cases.setdefault(row["premise"], len(cases))
+        part = parts[i] = parts.get(i, -1) + 1
         state = f"Premise: {row['premise']}\nHypothesis: {row['hypothesis']}"
         if rng.random() < 0.5:
-            out.append(_question(i, "nli", "snli", "choice", state, "How does the hypothesis relate to the premise?", names, row["label"]))
+            text = "How does the hypothesis relate to the premise?"
+            out.append(_question(i, "nli", "snli", "choice", state, text, names, row["label"], part=part))
         else:
             options = [Option("no", "It does not follow."), Option("yes", "It follows.")]
-            out.append(
-                _question(i, "nli", "snli", "noul", state, "Does the hypothesis follow from the premise?", options, int(row["label"] == 0))
-            )
+            text = "Does the hypothesis follow from the premise?"
+            out.append(_question(i, "nli", "snli", "noul", state, text, options, int(row["label"] == 0), part=part))
     return out
 
 

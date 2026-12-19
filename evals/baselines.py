@@ -1,20 +1,22 @@
 """E0: score other people's open models on typed-decisions with this repo's scoring code.
 
-Laya matching its reported 0.766 is what shows the scoring code is correct (Gate 0).
-The baseline packages have their own requirements, opendecider needs transformers 5, so this runs in .venv-baselines.
+Each baseline runs in its own environment and shares the pinned reference scorer.
 
 Run: python -m evals.baselines --config configs/poc.yaml --system laya-td
 """
 
 import argparse
 import json
+from importlib.metadata import version
 
 from datasets import load_dataset
 from tqdm import tqdm
 
 from evals.typed_decisions import score_questions
 from nanojev.config import load_config, results_dir
-from nanojev.format import gold_to_target, question_from_schema
+from nanojev.format import gold_to_target
+from nanojev.scoring import SCORER_REVISION
+from nanojev.typed_decisions import parse_rows
 from nanojev.utils import write_json
 
 SYSTEMS = {
@@ -50,16 +52,19 @@ def main():
     predict = load_system(*SYSTEMS[args.system])
 
     questions, probs = [], []
-    for row in tqdm(load_dataset("LocalLLaMA/typed-decisions", "all", split="test"), desc=args.system):
-        state, schemas, gold = json.loads(row["state"]), json.loads(row["questions"]), json.loads(row["gold"])
+    for row in tqdm(
+        load_dataset("LocalLLaMA/typed-decisions", "all", split="test", revision=SCORER_REVISION),
+        desc=args.system,
+    ):
+        state, schemas = json.loads(row["state"]), json.loads(row["questions"])
         answers = predict(state, schemas)["answers"]
-        for name, schema in schemas.items():
-            q = question_from_schema(f"{row['id']}/{name}", row["workflow"], "typed-decisions", state, schema, case=row["id"])
-            q.target = gold_to_target(q, gold[name]["probabilities"])
+        for name, q in zip(schemas, parse_rows([row]), strict=True):
             questions.append(q)
             probs.append(answer_to_probs(q, answers[name]))
 
-    result = {"model": args.system, "repo": SYSTEMS[args.system][1], **score_questions(questions, probs)}
+    package, repo = SYSTEMS[args.system]
+    result = {"model": args.system, "repo": repo, "package_version": version(package)}
+    result.update(score_questions(questions, probs))
     write_json(results_dir(cfg) / f"baseline_{args.system}.json", result)
     print({k: result[k] for k in ("accuracy", "accuracy_95ci", "kl_from_gold", "brier", "ece")})
 

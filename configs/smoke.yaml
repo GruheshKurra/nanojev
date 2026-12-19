@@ -66,9 +66,9 @@ decision:
   max_len: 768
   batch_size: 8
   eval_batch_size: 32
-  num_workers: 2
   weight_decay: 0.01
   grad_clip: 1.0
+  rename_options: true
   shared_option_budget: 256
   td_val_fraction: 0.1
   log_every_steps: 5

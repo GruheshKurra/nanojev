@@ -28,6 +28,8 @@ class Option:
     description: str = ""
 
     def text(self):
+        if not self.name:
+            return self.description
         return f"{self.name}: {self.description}" if self.description else self.name
 
 
@@ -43,6 +45,9 @@ class Question:
     target: list | None = None  # soft distribution over options
     gold: int | None = None  # index of the gold option, where a hard label exists
     case: str | None = None  # questions from one state share a case, for splits and bootstrap
+
+    gold_order: list | None = None  # reference scorer tie order
+    reference_gold: dict | None = None  # original named record for independent parity
 
     def to_json(self):
         return asdict(self)
@@ -99,7 +104,7 @@ def gold_to_target(question, probabilities):
     return [float(probabilities[o.name]) for o in question.options]
 
 
-def perturb_options(question, rng):
+def perturb_options(question, rng, rename=True):
     """Second view for the consistency loss, plus the permutation back to the original order.
 
     view.options[i] is question.options[perm[i]]. Score questions return None: reordering an ordinal scale
@@ -111,7 +116,7 @@ def perturb_options(question, rng):
     perm = list(range(n))
     while perm == list(range(n)):
         rng.shuffle(perm)
-    rename = question.qtype == "choice" and all(o.description for o in question.options)
+    rename = rename and question.qtype == "choice" and all(o.description for o in question.options)
     options = []
     for i, original in enumerate(perm):
         name = f"option {i + 1}" if rename else question.options[original].name
@@ -136,7 +141,8 @@ def perturb_options(question, rng):
 class QuestionTokenizer:
     """Turns a question into token ids and the position of each option marker."""
 
-    def __init__(self, tokenizer, max_len, option_budget=None):
+    def __init__(self, tokenizer, max_len, option_budget=None, *, strict=False):
+        self.strict = strict
         self.tokenizer = tokenizer
         self.max_len = max_len
         self.option_budget = option_budget
@@ -154,13 +160,19 @@ class QuestionTokenizer:
         question_ids = self._ids(question.text)[:MAX_QUESTION_TOKENS]
         option_ids = [self._ids(o.text()) for o in question.options]
 
+        if self.strict:
+            question_ids = self._ids(question.text)
+            needed = 4 + k + len(question_ids) + sum(map(len, option_ids)) + len(self._ids(question.state))
+            if k < 2 or needed > self.max_len or self.option_budget is not None:
+                raise ValueError(f"{question.id}: {k} options require {needed} tokens, limit {self.max_len}")
+
         # E4 ablation: all options share one token budget, as in Laya. Large label sets lose text.
         if self.option_budget is not None:
             limit = max(1, self.option_budget // k)
             option_ids = [ids[:limit] for ids in option_ids]
 
-        room = self.max_len - 4 - k - len(question_ids) - MIN_STATE_TOKENS
-        if room < k:
+        room = self.max_len - 4 - k - len(question_ids) - (0 if self.strict else MIN_STATE_TOKENS)
+        if not self.strict and room < k:
             raise ValueError(f"{question.id}: {k} options do not fit in max_len {self.max_len}")
         if sum(len(ids) for ids in option_ids) > room:
             limit = room // k
@@ -175,6 +187,8 @@ class QuestionTokenizer:
             positions.append(len(input_ids))
             input_ids.extend((self.opt_id, *ids))
         input_ids.append(self.sep_id)
+        if self.strict and input_ids.count(self.opt_id) != k:
+            raise ValueError("reserved option marker in input")
         return {"input_ids": input_ids, "opt_pos": positions}
 
 
@@ -226,7 +240,8 @@ class TrainCollator:
     original option order: inverse[r, j] is the view position that holds original option j.
     """
 
-    def __init__(self, qtok, consistency, seed):
+    def __init__(self, qtok, consistency, seed, rename=True):
+        self.rename = rename
         self.qtok = qtok
         self.consistency = consistency
         self.rng = random.Random(seed)
@@ -244,7 +259,7 @@ class TrainCollator:
             self.rng = random.Random(info.seed)
         views, perms, index = [], [], []
         for i, q in enumerate(questions):
-            view, perm = perturb_options(q, self.rng)
+            view, perm = perturb_options(q, self.rng, self.rename)
             if view is not None:
                 views.append(view)
                 perms.append(perm)

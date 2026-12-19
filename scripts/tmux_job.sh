@@ -5,6 +5,7 @@ set -euo pipefail
 
 name=$1
 shift
+[[ $name =~ ^[A-Za-z0-9_-]+$ ]] || { echo "session name: letters, digits, - or _ only" >&2; exit 2; }
 mkdir -p logs
 # printf %q keeps each argument's quoting when the command is rebuilt as shell text.
 command=$(printf '%q ' "$@")

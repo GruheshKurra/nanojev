@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# The whole pipeline for one config. Finished stages are skipped, so rerunning continues where it stopped.
+# Resume a verified prefix. Unsealed outputs of the next stage are kept and that stage reruns or resumes;
+# any other unsealed output stops the run.
 # A failed gate stops the run before more GPU time is spent.
 # Usage: scripts/run_all.sh configs/poc.yaml
 set -euo pipefail
 
 config=$1
+case "$config" in
+  configs/smoke.yaml|configs/poc.yaml|configs/full.yaml) ;;
+  *) echo "Legacy configs only. Use python -m mini.run for the small study." >&2; exit 2 ;;
+esac
 export HF_HOME=/workspace/hf
 export TOKENIZERS_PARALLELISM=true
 export PYTHONPATH=.
@@ -13,8 +18,11 @@ vllm=.venv-vllm/bin/python
 
 root=$($py -c "from nanojev.config import load_config; print(load_config('$config')['paths']['root'])")
 teachers=$($py -c "from nanojev.config import load_config; print(' '.join(t['name'] for t in load_config('$config')['data']['teachers']))")
-markers="$root/stage_done"
-mkdir -p "$markers"
+mkdir -p "$root"
+exec 9<"$root"
+flock -n 9 || { echo "Legacy run directory is in use or unavailable" >&2; exit 1; }
+verified=$($py scripts/legacy_stage.py "$config")
+read -r completed parent optional <<< "$verified"
 
 total=$(grep -c '^stage "' "$0")
 index=0
@@ -22,14 +30,24 @@ stage() {
   local name=$1
   shift
   index=$((index + 1))
-  if [ -e "$markers/$name" ]; then
-    echo "[stage $index of $total] $name: already done"
+  if (( index <= completed )); then
+    local status=complete
+    if [[ $name == baseline_opendecider ]]; then status=$optional; fi
+    echo "[stage $index of $total] $name: verified $status"
     return
   fi
   echo
   echo "[stage $index of $total] $name, started $(date '+%H:%M:%S')"
-  "$@"
-  touch "$markers/$name"
+  local flags=()
+  if [[ $name == baseline_opendecider ]]; then
+    if ! "$@"; then
+      echo "Optional OpenDecider baseline failed and was skipped" >&2
+      flags=(--skipped)
+    fi
+  else
+    "$@"
+  fi
+  parent=$($py scripts/legacy_stage.py "$config" --stage "$name" --parent "$parent" "${flags[@]}")
   echo "[stage $index of $total] $name, finished $(date '+%H:%M:%S')"
 }
 
@@ -63,19 +81,17 @@ td_finetune() {
   local backbone=$1 start=$2 name=$3
   $py -m decision.train --config "$config" --variant td --backbone "$backbone" --name "$name" \
     --init "$root/decision/$start/final.pt"
+}
+
+evaluate_td() {
+  local name=$1
   $py -m evals.typed_decisions --config "$config" --name "$name"
   $py -m evals.probes --config "$config" --name "$name"
 }
 
-opendecider_baseline() {
-  # No gate reads this result, so a failure here must not stop the run.
-  .venv-opendecider/bin/python -m evals.baselines --config "$config" --system opendecider-nano \
-    || echo "OpenDecider baseline failed; continuing, because no gate depends on it"
-}
-
-# Phase 0: cheap checks first, so a broken scorer costs minutes and not days.
+# Phase 0: cheap checks first, so a broken scorer costs minutes and not days. Gate 0 needs the Laya reproduction.
 stage "baseline_laya_td" .venv-laya/bin/python -m evals.baselines --config "$config" --system laya-td
-stage "baseline_opendecider" opendecider_baseline
+stage "baseline_opendecider" .venv-opendecider/bin/python -m evals.baselines --config "$config" --system opendecider-nano
 stage "tokenize_shards" $py -m pretrain.tokenize_shards --config "$config"
 stage "throughput" $py -m pretrain.train --config "$config" --throughput_steps 200
 stage "gate_0" $py scripts/check_gates.py --config "$config" --gate 0
@@ -90,8 +106,8 @@ stage "contamination" $py -m data.contamination --config "$config"
 stage "gate_b" $py scripts/check_gates.py --config "$config" --gate B
 
 # Control before pretraining: it needs no pretraining, and a broken pipeline should show up before hours are spent.
+# Gate C reads validation only. No model of mine is scored on the test split until training ends.
 stage "train_control" $py -m decision.train --config "$config" --backbone control --name control
-stage "eval_control" evaluate control
 stage "td_finetune_control" td_finetune control control control_td
 stage "gate_c" $py scripts/check_gates.py --config "$config" --gate C
 
@@ -102,8 +118,11 @@ stage "probe" $py -m pretrain.probe --config "$config"
 stage "gate_a" $py scripts/check_gates.py --config "$config" --gate A --report_only
 
 stage "train_general" $py -m decision.train --config "$config" --backbone scratch --name general
-stage "eval_general" evaluate general
 stage "td_finetune" td_finetune scratch general td
+stage "eval_control" evaluate control
+stage "eval_general" evaluate general
+stage "eval_control_td" evaluate_td control_td
+stage "eval_td" evaluate_td td
 stage "ablations" ablations
 stage "report" $py scripts/make_figures.py --config "$config"
 

@@ -13,6 +13,7 @@ from tqdm import tqdm
 from evals.common import load_run
 from nanojev.config import load_config, results_dir
 from nanojev.predict import predict_probs
+from nanojev.scoring import SCORER_REVISION
 from nanojev.typed_decisions import load_typed_decisions
 from nanojev.utils import write_json
 
@@ -29,7 +30,7 @@ def main():
     args = parser.parse_args()
     cfg = load_config(args.config)
     model, qtok, dev = load_run(cfg, args.name, args.device)
-    questions = load_typed_decisions("test")
+    questions = load_typed_decisions("test", SCORER_REVISION)
 
     result = {"model": args.name, "device": torch.cuda.get_device_name(0) if dev == "cuda" else "cpu"}
     for count in QUESTION_COUNTS:

@@ -8,6 +8,7 @@ Run: python -m evals.jevbench_adapter --config configs/poc.yaml --name general
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -17,7 +18,7 @@ from nanojev.config import artifact_dir, load_config, results_dir
 from nanojev.format import Option, Question
 from nanojev.metrics import ece
 from nanojev.predict import predict_probs
-from nanojev.utils import write_json
+from nanojev.utils import read_jsonl, write_json
 
 TIERS = ("easy", "hard", "original")
 
@@ -35,7 +36,11 @@ def task_to_question(task):
         else:
             description = (criteria or {}).get(label, "")
         options.append(Option(label, description))
-    state = task.state if isinstance(task.state, str) else json.dumps(task.state, ensure_ascii=False, sort_keys=True)
+    state = (
+        task.state
+        if isinstance(task.state, str)
+        else json.dumps(task.state, ensure_ascii=False, sort_keys=True)
+    )
     return Question(
         id=task.id,
         family=task.family,
@@ -84,26 +89,35 @@ class NanoJevAdapter:
         )
 
 
-def tier_summary(tasks, adapter):
+def tier_summary(tasks, records):
+    if len({t.id for t in tasks}) != len(tasks):
+        raise ValueError("duplicate JevBench task")
+    failures = 0
     correct, confidence, chance = [], [], []
-    for task in tasks:
-        if task.expected is None:
+    for task, record in zip(tasks, records, strict=True):
+        if record["task_id"] != task.id:
+            raise ValueError("JevBench task order mismatch")
+        if task.expected is None or task.provenance.get("exclude_reason"):
             continue
         chance.append(1.0 / len(task.labels))
-        probs = adapter.run(task).probs
+        probs = record["probs"] if record["ok"] and record["valid"] else None
         if probs is None:
             # A failed answer counts as wrong, the same as in the JevBench runner.
+            failures += 1
             correct.append(False)
             confidence.append(1.0 / len(task.labels))
             continue
-        # JevBench breaks ties towards the lexicographically smallest label.
-        predicted = max(sorted(probs), key=lambda label: probs[label])
-        correct.append(predicted == str(task.expected))
+        correct.append(bool(record["correct"]))
         confidence.append(max(probs.values()))
+    if not correct:
+        raise ValueError("empty labelled JevBench tier")
     accuracy = sum(correct) / len(correct)
     mean_chance = sum(chance) / len(chance)
     return {
         "n": len(correct),
+        "public_items": len(tasks),
+        "unmeasured_or_excluded": len(tasks) - len(correct),
+        "failed_labelled_items": failures,
         "accuracy": accuracy,
         "chance": mean_chance,
         "chance_corrected": max(0.0, (accuracy - mean_chance) / (1 - mean_chance)),
@@ -118,6 +132,14 @@ def main():
     args = parser.parse_args()
     cfg = load_config(args.config)
     repo = Path(cfg["jevbench"]["repo"])
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+    if git("rev-parse", "HEAD") != cfg["jevbench"]["ref"] or git(
+        "status", "--porcelain", "--", "jevbench", "datasets/public"
+    ):
+        raise ValueError("JevBench code or public split differs from the pinned revision")
     sys.path.insert(0, str(repo))
 
     from jevbench.adapters.conformance import check_adapter
@@ -129,6 +151,8 @@ def main():
     adapter = NanoJevAdapter(model, qtok, dev, f"nanojev-{cfg['run_name']}-{args.name}")
     report = check_adapter(adapter)
     print(report.summary())
+    if not report.ok:
+        raise ValueError("JevBench conformance failed")
 
     result = {
         "model": args.name,
@@ -141,12 +165,16 @@ def main():
     # The runner refuses to overwrite and refuses paths inside its own repo, so each run gets a fresh folder.
     out = artifact_dir(cfg, "jevbench", f"{args.name}-{int(time.time())}")
     for tier in TIERS:
-        tasks = load_jsonl(str(repo / "datasets" / "public" / f"{tier}.jsonl"))
-        # No money is spent. With null prices the runner keeps its 0.02 USD reservation per call, so the cap has to
-        # cover every item or the run stops early: 111 items in the largest tier is 2.22 USD.
-        runner = Runner(adapter, Ledger(str(out / f"{tier}-ledger.jsonl"), cap_usd=10.0), raw_dir=str(out / f"{tier}-raw"))
+        split = repo / "datasets" / "public" / f"{tier}.jsonl"
+        tasks = list(load_jsonl(str(split)))
+        if not tasks or any(t.split != "public" for t in tasks) or len(tasks) != len(read_jsonl(split)):
+            raise ValueError(f"incomplete public tier {tier}")
+        # Dummy per-request reservations are separate from real GPU rental costs.
+        runner = Runner(
+            adapter, Ledger(str(out / f"{tier}-ledger.jsonl"), cap_usd=10.0), raw_dir=str(out / f"{tier}-raw")
+        )
         runner.run_all(tasks, results_path=str(out / f"{tier}-results.jsonl"))
-        result["tiers"][tier] = tier_summary(tasks, adapter)
+        result["tiers"][tier] = tier_summary(tasks, read_jsonl(out / f"{tier}-results.jsonl"))
         print(tier, result["tiers"][tier])
     result["runner_output"] = str(out)
     write_json(results_dir(cfg) / f"jevbench_{args.name}.json", result)

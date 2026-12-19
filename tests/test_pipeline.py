@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 import torch
 
+from data import recast
 from data.calibrate import fit_temperature as fit_teacher_temperature
 from data.contamination import ngrams
 from data.synth_generate import FAMILIES, build_prompts, parse_all, parse_case
@@ -37,7 +38,15 @@ def keys(node, prefix=""):
 def test_poc_and_full_differ_only_in_values():
     # recast limits and teachers are lists or tables of the same shape, so the key sets must be equal.
     sets = {path.name: keys(load_config(path)) for path in CONFIGS}
-    assert len(sets) == 3
+    for path in CONFIGS:
+        cfg = load_config(path)
+        if cfg.get("study") == "mini":
+            from mini.protocol import validate
+
+            validate(cfg)
+            assert "teachers" not in sets[path.name] and "data.teachers" not in sets[path.name]
+        else:
+            assert sets[path.name] == sets["poc.yaml"]
     assert sets["poc.yaml"] == sets["full.yaml"] == sets["smoke.yaml"]
 
 
@@ -72,7 +81,10 @@ def test_decision_schedule_ends_near_zero():
 
 def test_rlcd_stage_gets_a_real_share_of_the_learning_rate():
     distill, rlcd = load_config("configs/poc.yaml")["decision"]["stages"]
-    mass = [sum(decision_lr(s, stage["steps"], stage["lr"]) for s in range(stage["steps"])) for stage in (distill, rlcd)]
+    mass = [
+        sum(decision_lr(s, stage["steps"], stage["lr"]) for s in range(stage["steps"]))
+        for stage in (distill, rlcd)
+    ]
     assert mass[1] / sum(mass) > 0.1
 
 
@@ -153,9 +165,27 @@ def test_one_training_step_runs_and_changes_weights():
     model = DecisionModel(cfg)
     tokenizer = FakeTokenizer()
     questions = [
-        Question("a", "f", "s", "choice", "first state here", "which one", [Option("x", "d1"), Option("y", "d2"), Option("z", "d3")], target=[0.2, 0.3, 0.5]),
+        Question(
+            "a",
+            "f",
+            "s",
+            "choice",
+            "first state here",
+            "which one",
+            [Option("x", "d1"), Option("y", "d2"), Option("z", "d3")],
+            target=[0.2, 0.3, 0.5],
+        ),
         Question("b", "f", "s", "noul", "second state", "is it true", [Option("no"), Option("yes")], gold=1),
-        Question("c", "f", "s", "score", "third", "how much", [Option("0"), Option("1"), Option("2"), Option("3")], target=[0.1, 0.2, 0.3, 0.4]),
+        Question(
+            "c",
+            "f",
+            "s",
+            "score",
+            "third",
+            "how much",
+            [Option("0"), Option("1"), Option("2"), Option("3")],
+            target=[0.1, 0.2, 0.3, 0.4],
+        ),
     ]
     batch = TrainCollator(QuestionTokenizer(tokenizer, 64), consistency=True, seed=1)(questions)
     losses = {
@@ -175,3 +205,25 @@ def test_one_training_step_runs_and_changes_weights():
     assert torch.isfinite(loss)
     assert {"supervised", "rlcd", "consistency"} <= set(parts)
     assert not torch.equal(before, model.option_head.weight)
+
+
+def test_snli_hypotheses_of_one_premise_share_a_case(monkeypatch):
+    class Rows(list):
+        def shuffle(self, seed):
+            return self
+
+        def select(self, index):
+            return Rows(self[i] for i in index)
+
+    rows = Rows(
+        [
+            {"premise": "A dog runs.", "hypothesis": "An animal moves.", "label": 0},
+            {"premise": "A dog runs.", "hypothesis": "A cat sleeps.", "label": 2},
+            {"premise": "Rain falls.", "hypothesis": "It is wet.", "label": 1},
+            {"premise": "A dog runs.", "hypothesis": "skip", "label": -1},
+        ]
+    )
+    monkeypatch.setattr(recast, "load_dataset", lambda *_, **__: rows)
+    made = recast.snli(10, random.Random(0))
+    assert [q.case for q in made] == ["snli-0", "snli-0", "snli-1"]
+    assert len({q.id for q in made}) == 3

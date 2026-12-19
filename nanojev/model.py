@@ -12,6 +12,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from nanojev.losses import hard_cross_entropy
+
 
 @dataclass(frozen=True)
 class EncoderConfig:
@@ -162,7 +164,7 @@ class EncoderForMLM(nn.Module):
         # Only masked positions go through the head, which saves most of the decoder's cost.
         selected = labels != -100
         logits = self.decoder(self.head(hidden[selected]))
-        return F.cross_entropy(logits.float(), labels[selected])
+        return hard_cross_entropy(logits.float(), labels[selected]).mean()
 
 
 def init_weights(model):

@@ -5,6 +5,7 @@ The results stay on disk, so a gate failure can be read and the threshold argued
 
 import argparse
 import json
+import math
 
 from nanojev.config import load_config, results_dir
 from nanojev.utils import write_json
@@ -15,16 +16,19 @@ def read(cfg, name):
 
 
 def gate_0(cfg):
-    g = cfg["gates"]
-    accuracy = read(cfg, "baseline_laya-td.json")["accuracy"]
-    gap = 100 * abs(accuracy - g["laya_reported_accuracy"])
+    # The Laya reproduction runs before any training, so a broken scorer costs minutes and not days.
     throughput = read(cfg, "throughput.json")
-    return gap <= g["laya_tolerance_points"], {
-        "laya_td_measured": accuracy,
-        "laya_td_reported": g["laya_reported_accuracy"],
-        "gap_points": gap,
+    laya = read(cfg, "baseline_laya-td.json")["accuracy"]
+    g = cfg["gates"]
+    gap = 100 * abs(laya - g["laya_reported_accuracy"])
+    fast = all(math.isfinite(throughput[k]) and throughput[k] > 0 for k in ("tokens_per_s", "hours_for_budget"))
+    return fast and gap <= g["laya_tolerance_points"], {
         "tokens_per_s": throughput["tokens_per_s"],
         "hours_for_budget": throughput["hours_for_budget"],
+        "laya_td_accuracy": laya,
+        "laya_reported_accuracy": g["laya_reported_accuracy"],
+        "laya_gap_points": gap,
+        "laya_tolerance_points": g["laya_tolerance_points"],
     }
 
 
@@ -40,11 +44,14 @@ def gate_b(cfg):
 
 
 def gate_c(cfg):
-    # The threshold comes from models fine-tuned on typed-decisions, so the fine-tuned control is what it applies to.
-    accuracy = read(cfg, "typed_decisions_control_td.json")["accuracy"]
-    return accuracy >= cfg["gates"]["control_min_accuracy"], {
-        "control_td_accuracy": accuracy,
-        "control_zero_shot_accuracy": read(cfg, "typed_decisions_control.json")["accuracy"],
+    # Validation only: the gate half is disjoint from the half that picks best.pt, and the test split stays unscored
+    # until training ends. The threshold is a test-split figure used as a sanity bar.
+    run = read(cfg, "decision_control_td.json")
+    accuracy = run["gate"]["accuracy"]
+    return 1 >= accuracy >= cfg["gates"]["control_min_accuracy"], {
+        "control_td_gate_accuracy": accuracy,
+        "control_zero_shot_gate_accuracy": run["gate_zero_shot"]["accuracy"],
+        "gate_cases": run["gate_cases"],
         "minimum": cfg["gates"]["control_min_accuracy"],
     }
 

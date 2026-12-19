@@ -31,9 +31,9 @@ def test_rlcd_gradient_by_hand():
     noise = torch.tensor([[[0.2, -0.2], [-0.2, 0.2]]])
     loss = rlcd_loss(logits, target, mask, is_score, sigma=0.5, samples=2, noise=noise).sum()
     loss.backward()
-    # Rewards -0.29865 and -0.68846, advantages +0.19490 and -0.19490. Gradient = -mean(adv * eps) / sigma^2.
-    assert logits.grad[0, 0].item() == pytest.approx(-0.15592, abs=1e-4)
-    assert logits.grad[0, 1].item() == pytest.approx(0.15592, abs=1e-4)
+    # Rewards -0.29865 and -0.68846, leave-one-out advantages +0.38981 and -0.38981. Gradient = -mean(adv * eps) / sigma^2.
+    assert logits.grad[0, 0].item() == pytest.approx(-0.31185, abs=1e-4)
+    assert logits.grad[0, 1].item() == pytest.approx(0.31185, abs=1e-4)
 
 
 def test_rlcd_pushes_towards_the_target_on_average():

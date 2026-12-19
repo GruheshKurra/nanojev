@@ -22,14 +22,16 @@ def device():
 
 
 def autocast(dev):
-    return torch.autocast("cuda", dtype=torch.bfloat16, enabled=dev == "cuda")
+    return torch.autocast(
+        "cuda", dtype=torch.bfloat16, enabled=dev == "cuda" and torch.cuda.is_bf16_supported()
+    )
 
 
 def write_json(path, obj):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=2))
+    tmp.write_text(json.dumps(obj, indent=2, allow_nan=False))
     tmp.replace(path)
 
 
@@ -41,8 +43,10 @@ def read_jsonl(path):
 def write_jsonl(path, rows):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as f:
-        f.writelines(json.dumps(row) + "\n" for row in rows)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w") as f:
+        f.writelines(json.dumps(row, allow_nan=False) + "\n" for row in rows)
+    tmp.replace(path)
 
 
 class RunLog:

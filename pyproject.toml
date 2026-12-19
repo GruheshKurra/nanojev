@@ -14,15 +14,19 @@ dependencies = [
     "pyyaml>=6.0",
     "tqdm>=4.66",
     "scikit-learn>=1.5",
+    "scipy>=1.13",
     "matplotlib>=3.9",
-    "wandb>=0.19",
 ]
+
+[project.optional-dependencies]
+tracking = ["wandb>=0.19"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8"]
 
 [tool.uv]
 package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }

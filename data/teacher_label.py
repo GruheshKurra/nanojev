@@ -1,7 +1,7 @@
 """Read each teacher's option probabilities from next-token log-probs over lettered options.
 
 All synthetic questions are labelled, plus a sample of recast questions with gold labels. The gold sample is what
-data.calibrate uses to fit the teacher's temperature. Option order is shuffled per question to cancel position bias.
+data.calibrate uses to fit the teacher's temperature. Unordered options are shuffled per question to cancel position bias.
 
 Run in .venv-vllm: python -m data.teacher_label --config configs/poc.yaml
 """
@@ -29,11 +29,20 @@ def select_questions(cfg):
     # Held-out families stay out of the calibration sample, so their gold labels cannot shape the training targets.
     holdout = set(cfg["data"]["holdout_families"])
     gold = [
-        q for q in recast if q.gold is not None and len(q.options) <= MAX_TEACHER_OPTIONS and q.family not in holdout
+        q
+        for q in recast
+        if q.gold is not None and len(q.options) <= MAX_TEACHER_OPTIONS and q.family not in holdout
     ]
     random.Random(cfg["seed"]).shuffle(gold)
     keep = [q for q in synthetic if len(q.options) <= MAX_TEACHER_OPTIONS]
     return keep + gold[: cfg["data"]["calibration_questions"]]
+
+
+def teacher_order(q, rng):
+    order = list(range(len(q.options)))
+    if q.qtype != "score":
+        rng.shuffle(order)
+    return order
 
 
 def label_with_teacher(cfg, teacher, questions):
@@ -48,8 +57,7 @@ def label_with_teacher(cfg, teacher, questions):
     rng = random.Random(cfg["seed"])
     prompts, orders = [], []
     for q in questions:
-        order = list(range(len(q.options)))
-        rng.shuffle(order)
+        order = teacher_order(q, rng)
         orders.append(order)
         prompts.append(chat_prompt(tokenizer, decision_prompt(q, order)))
 
@@ -71,7 +79,9 @@ def label_with_teacher(cfg, teacher, questions):
             rejected += 1
             continue
         rows.append({"id": q.id, "log_probs": log_probs})
-    print(f"rejected {rejected} of {len(questions)} questions with under {MIN_LETTER_MASS} mass on the option letters")
+    print(
+        f"rejected {rejected} of {len(questions)} questions with under {MIN_LETTER_MASS} mass on the option letters"
+    )
     return rows
 
 
