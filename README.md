@@ -63,10 +63,12 @@ The gates run in this order. A failed gate stops the run, so it doesn't spend mo
 |---|---|---|---|
 | 0 | My scoring code reproduces Laya's reported typed-decisions accuracy | 0.766, within 1 point | stops |
 | B | Teacher ECE on held-out gold, and 13-gram overlap with every eval set | ECE at most 0.10, 0 hits | stops |
-| C | The Ettin-68M control through my whole pipeline | at least 0.60 | stops |
+| C | The Ettin-68M control through my whole pipeline, then fine-tuned on the typed-decisions train split | at least 0.60 | stops |
 | A | GLUE probe gap between my encoder and Ettin-68M | at most 5 points | reports and continues |
 
 Gate C runs before pretraining. The control needs no pretraining, so a broken pipeline shows up before I spend hours on the A40. If the control fails, my backbone's score would mean nothing anyway.
+
+Gate C scores the fine-tuned control because the PRD's 0.766 is Laya's score after the same kind of fine-tuning. The control's zero-shot score is recorded next to it and doesn't gate anything.
 
 Gate A doesn't stop the run because the gap is what the POC is measuring. PRD section 13 also says the decision work continues if it fails.
 

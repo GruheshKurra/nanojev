@@ -59,9 +59,12 @@ ablations() {
 }
 
 td_finetune() {
-  $py -m decision.train --config "$config" --variant td --name td --init "$root/decision/general/final.pt"
-  $py -m evals.typed_decisions --config "$config" --name td
-  $py -m evals.probes --config "$config" --name td
+  # Arguments: backbone, the general run to start from, the new run's name.
+  local backbone=$1 start=$2 name=$3
+  $py -m decision.train --config "$config" --variant td --backbone "$backbone" --name "$name" \
+    --init "$root/decision/$start/final.pt"
+  $py -m evals.typed_decisions --config "$config" --name "$name"
+  $py -m evals.probes --config "$config" --name "$name"
 }
 
 opendecider_baseline() {
@@ -89,6 +92,7 @@ stage "gate_b" $py scripts/check_gates.py --config "$config" --gate B
 # Control before pretraining: it needs no pretraining, and a broken pipeline should show up before hours are spent.
 stage "train_control" $py -m decision.train --config "$config" --backbone control --name control
 stage "eval_control" evaluate control
+stage "td_finetune_control" td_finetune control control control_td
 stage "gate_c" $py scripts/check_gates.py --config "$config" --gate C
 
 # Phase A: pretraining from random weights. Gate A only reports: PRD section 13 says the decision work continues
@@ -99,7 +103,7 @@ stage "gate_a" $py scripts/check_gates.py --config "$config" --gate A --report_o
 
 stage "train_general" $py -m decision.train --config "$config" --backbone scratch --name general
 stage "eval_general" evaluate general
-stage "td_finetune" td_finetune
+stage "td_finetune" td_finetune scratch general td
 stage "ablations" ablations
 stage "report" $py scripts/make_figures.py --config "$config"
 

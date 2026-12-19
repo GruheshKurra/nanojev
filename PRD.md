@@ -4,7 +4,7 @@
 |---|---|
 | Owner | Karthik |
 | Status | Draft v0.1, 26 Oct 2026 |
-| Folder | `Code/nanoJev/` |
+| Folder | `Code/research/nanoJev/` |
 | Language | Python 3.12, PyTorch, Hugging Face `transformers`, uv |
 | Compute | RunPod only (H100 for pretraining, L40S/4090 for decision training and evals); never the Mac |
 | Length | About 6–8 weeks once started (Section 8); start date open (Section 15, Q1) |

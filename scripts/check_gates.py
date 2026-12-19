@@ -40,9 +40,11 @@ def gate_b(cfg):
 
 
 def gate_c(cfg):
-    accuracy = read(cfg, "typed_decisions_control.json")["accuracy"]
+    # The threshold comes from models fine-tuned on typed-decisions, so the fine-tuned control is what it applies to.
+    accuracy = read(cfg, "typed_decisions_control_td.json")["accuracy"]
     return accuracy >= cfg["gates"]["control_min_accuracy"], {
-        "control_accuracy": accuracy,
+        "control_td_accuracy": accuracy,
+        "control_zero_shot_accuracy": read(cfg, "typed_decisions_control.json")["accuracy"],
         "minimum": cfg["gates"]["control_min_accuracy"],
     }
 

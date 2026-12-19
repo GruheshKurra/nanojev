@@ -5,7 +5,8 @@ The same script trains my backbone and the Ettin control, so only the starting w
 Run:
   python -m decision.train --config configs/poc.yaml --backbone scratch --name general
   python -m decision.train --config configs/poc.yaml --backbone control --name control
-  python -m decision.train --config configs/poc.yaml --variant td --init <run dir>/best.pt --name td
+  python -m decision.train --config configs/poc.yaml --variant td --init <general>/final.pt --name td
+  python -m decision.train --config configs/poc.yaml --variant td --backbone control --init <control>/final.pt --name control_td
   python -m decision.train --config configs/poc.yaml --backbone control --name no_rlcd --no_rlcd
 """
 
@@ -123,6 +124,7 @@ def fit_temperatures(model, qtok, questions, batch_size, dev):
 
 
 def lr_at(step, total, base, warmup_frac=0.05):
+    """Warmup then cosine over one stage. `step` counts from the start of that stage."""
     warmup = max(1, int(warmup_frac * total))
     if step < warmup:
         return base * (step + 1) / warmup
@@ -209,9 +211,13 @@ def main():
     model.train()
     stage_end = 0
     for stage_index, stage in enumerate(stages):
-        stage_end += stage["steps"]
+        stage_start, stage_end = stage_end, stage_end + stage["steps"]
         if step >= stage_end:
             continue
+        # Each stage picks its own best checkpoint, so best.pt always comes from the last stage. Otherwise a distill
+        # checkpoint could win and the RLCD stage would be missing from the model being reported.
+        if step == stage_start:
+            best_val = float("inf")
         print(f"stage {stage_index + 1} of {len(stages)}: {stage['name']}")
         while step < stage_end:
             loader = DataLoader(
@@ -228,7 +234,7 @@ def main():
                     break
                 batch = to_device(batch, dev)
                 for group in optimizer.param_groups:
-                    group["lr"] = lr_at(step, total_steps, stage["lr"])
+                    group["lr"] = lr_at(step - stage_start, stage["steps"], stage["lr"])
                 with autocast(dev):
                     loss, parts = training_step(model, batch, d["losses"], stage["rlcd_weight"], flags)
                 optimizer.zero_grad(set_to_none=True)

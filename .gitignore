@@ -9,4 +9,4 @@ artifacts/
 results/raw/
 *.pt
 *.bin
-explaination.md
+EXPLANATION.md

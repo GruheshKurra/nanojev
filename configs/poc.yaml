@@ -90,6 +90,7 @@ decision:
     - {name: rlcd, steps: 2000, lr: 0.00002, rlcd_weight: 0.2}
   td_finetune: {name: td, steps: 500, lr: 0.00001, rlcd_weight: 0.0}
 # POC thresholds. Laya's 0.766 is reported. The other three are my own POC choices, set before any run.
+# control_min_accuracy applies to control_td, the control fine-tuned on the typed-decisions train split.
 gates:
   laya_reported_accuracy: 0.766
   laya_tolerance_points: 1.0

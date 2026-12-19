@@ -1,5 +1,6 @@
 """Configs, MLM masking, schedules, contamination and one real training step on a tiny model."""
 
+import random
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,7 @@ import torch
 
 from data.calibrate import fit_temperature as fit_teacher_temperature
 from data.contamination import ngrams
-from data.synth_generate import FAMILIES, parse_case
+from data.synth_generate import FAMILIES, build_prompts, parse_all, parse_case
 from decision.train import lr_at as decision_lr
 from decision.train import training_step
 from nanojev.config import load_config
@@ -69,6 +70,12 @@ def test_decision_schedule_ends_near_zero():
     assert decision_lr(999, 1000, 1.0) < 0.001
 
 
+def test_rlcd_stage_gets_a_real_share_of_the_learning_rate():
+    distill, rlcd = load_config("configs/poc.yaml")["decision"]["stages"]
+    mass = [sum(decision_lr(s, stage["steps"], stage["lr"]) for s in range(stage["steps"])) for stage in (distill, rlcd)]
+    assert mass[1] / sum(mass) > 0.1
+
+
 def test_validation_split_is_stable_and_about_the_right_size():
     # 5M validation tokens from a 5B budget reserves 0.2 percent of documents.
     cutoff = validation_cutoff(5_000_000, 5_000_000_000)
@@ -111,6 +118,33 @@ def test_parse_case_keeps_valid_questions_and_drops_bad_ones():
     made = parse_case(text, "family", 9)
     assert [q.id for q in made] == ["synth-9/good"]
     assert parse_case("not json at all", "family", 9) == []
+
+
+def test_parse_case_survives_criteria_of_the_wrong_shape():
+    # A list passes a set check for "true" and "false" but has no .get, which used to crash the whole stage.
+    text = """{"state": "s", "questions": {
+        "noul_list": {"type": "noul", "instructions": "x", "criteria": ["true", "false"]},
+        "nested": {"type": "choice", "instructions": "x", "criteria": {"a": {"b": "c"}, "d": "e"}},
+        "no_criteria": {"type": "score", "instructions": "x"},
+        "not_a_schema": "hello",
+        "bad_text": {"type": "score", "instructions": 3, "criteria": ["low", "high"]},
+        "good": {"type": "score", "instructions": "x", "criteria": ["low", "high"]}}}"""
+    assert [q.id for q in parse_case(text, "family", 1)] == ["synth-1/good"]
+
+
+def test_duplicate_states_are_dropped():
+    text = '{"state": "%s", "questions": {"q": {"type": "score", "instructions": "x", "criteria": ["low", "high"]}}}'
+    states = ["The same state", "the  same STATE", "another state"]
+    raw = [{"index": i, "family": "f", "text": text % s} for i, s in enumerate(states)]
+    questions, failed, duplicates = parse_all([*raw, {"index": 3, "family": "f", "text": "no json"}])
+    assert [q.case for q in questions] == ["synth-0", "synth-2"]
+    assert (failed, duplicates) == (1, 1)
+
+
+def test_synthetic_prompts_rarely_repeat():
+    families, prompts = build_prompts(2800, random.Random(1234))
+    assert len(families) == len(prompts) == 2800
+    assert len(set(prompts)) > 0.98 * len(prompts)
 
 
 def test_one_training_step_runs_and_changes_weights():
