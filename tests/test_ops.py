@@ -219,7 +219,8 @@ def test_forecast_charges_slow_updates_and_credits_only_saved_steps(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "stage,label,step,expected", [("core", "initial", 50, 8050), ("rlcd", "direct", 650, 1750)]
+    "stage,label,step,expected",
+    [("core", "initial", 50, 9 * 1725 - 50), ("rlcd", "direct", 1250, 6 * 575 - 100)],
 )
 def test_resume_credits_continuation_only(tmp_path, stage, label, step, expected):
     path = tmp_path / stage
@@ -354,9 +355,9 @@ def test_core_forecast_reserves_evaluation_in_addition_to_validation(tmp_path):
     timing = {"positions_s": 10000, "update_s": 0.1, "validation_s": 10, "development_and_report_s": 2}
     args = options(stage="core", approved_usd=10, storage=0.25)
     estimate = core_projection(CFG, timing, args, {"estimated_gpu_usd": 0.1})
-    assert estimate["mlm_positions"] == 23363584 and estimate["decision_updates"] == 7200
+    assert estimate["mlm_positions"] == 23363584 and estimate["decision_updates"] == 8 * 1725
     assert estimate["evaluation_s"] == 180 and estimate["validation_s"] == 270
-    seconds = 23363584 / 10000 + 7200 * 0.1 + 180 + 270 + 120 + 120
+    seconds = 23363584 / 10000 + 8 * 1725 * 0.1 + 180 + 270 + 120 + 120
     assert estimate["seconds"] == pytest.approx(seconds)
     assert estimate["cumulative_usd"] == pytest.approx(1.1 + 1.2 * (seconds / 3600 + 0.25))
     over = core_projection(CFG, timing, options(rate=20), {"estimated_gpu_usd": 1})

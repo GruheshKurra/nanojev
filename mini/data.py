@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 
 from transformers import AutoTokenizer
 
-from mini.benchmark import compound, generate, omissions, questions
+from mini.benchmark import PROMPTS, compound, generate, omissions, questions
 from mini.protocol import require
 from nanojev.format import OPT_TOKEN, TYPE_IDS, Question, QuestionTokenizer
 from nanojev.typed_decisions import load_typed_decisions
@@ -78,12 +78,63 @@ def tokenizer(cfg):
     return qtok
 
 
+def training_rules(data):
+    """Labelled training rules with explicit one-hot soft targets. The hard loss weight is zero."""
+    rules = [q for q in questions(read_jsonl(data / "rules-train.jsonl")) if q.gold is not None]
+    for q in rules:
+        q.target = q.effective_target()
+    return rules
+
+
 def inputs(path, name):
     return [Question.from_json(r) for r in read_jsonl(path / f"{name}.jsonl")]
 
 
 def schema(q):
     return " ".join([q.text, *(o.text() for o in q.options)])
+
+
+def separate(train, held):
+    """Training rules share no domain, action name, prompt, policy wording or 13-word span with any
+    evaluated rule. The option definitions, closing sentence, state prefix and typo spellings are
+    common to every suite by design. Reused numeric designs are counted, not excluded."""
+    prompts = sorted({p for v in PROMPTS.values() for p in v}, key=len, reverse=True)
+
+    def wording(q):
+        text = q["text"].removesuffix(" Follow the definitions even if names conflict.")
+        text = next((text[len(p) :] for p in prompts if text.startswith(p)), text)
+        text = text.replace(q["family"], "D")
+        return re.sub(r"\b[A-Z]\b", "X", re.sub(r"\d+", "N", text))
+
+    def designs(rows):
+        return {
+            (r["operator"], str(r["fact"]), str(r["threshold"]), r["modifier"], r["inclusive"])
+            for r in rows
+            if r["view"] == "original"
+        }
+
+    def profile(rows):
+        names = {o["name"] for r in rows for o in r["question"]["options"]} - {"A", "B"}
+        used = {p for p in PROMPTS["train"] if any(r["question"]["text"].startswith(p) for r in rows)}
+        grams = set().union(*(spans(r["question"]["text"]) | spans(r["question"]["state"]) for r in rows))
+        return {
+            "domains": {r["question"]["family"] for r in rows},
+            "names": names,
+            "prompts": used,
+            "wording": {wording(r["question"]) for r in rows},
+            "spans": grams,
+        }
+
+    mine, theirs = profile(train), profile(held)
+    require(len(mine["prompts"]) == len(PROMPTS["train"]), "unused training prompt")
+    shared = {k: sorted(mine[k] & theirs[k]) for k in mine}
+    require(not any(shared.values()), f"training rules overlap evaluated rules: {shared}")
+    final = [r for r in held if r["question"]["source"] == "final"]
+    return {k: len(v) for k, v in mine.items()} | {
+        "shared": {k: 0 for k in shared},
+        "final_designs_also_in_training": len(designs(train) & designs(final)),
+        "final_designs": len(designs(final)),
+    }
 
 
 def audit(parts):
@@ -225,6 +276,12 @@ def prepare(path, cfg, check):
         )
         write_jsonl(path / f"{name}.jsonl", rows)
         parts[name] = questions(rows)
+    rows = generate("train", cfg["seed"], qtok)
+    require(len(rows) == 4800 and len({r["question"]["id"] for r in rows}) == 4800, "invalid train suite")
+    held = [r for name in ("dev", "cal", "final") for r in read_jsonl(path / f"rules-{name}.jsonl")]
+    write_json(path / "rules-train-audit.json", separate(rows, held))
+    write_jsonl(path / "rules-train.jsonl", rows)
+    parts["rules-train"] = questions(rows)
     write_json(path / "templates.json", templates)
     report, states, blocked = audit(parts)
     longest = 0

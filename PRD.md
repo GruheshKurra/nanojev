@@ -93,7 +93,7 @@ The first three rows exhaust the 1,200 training cases across customer service, a
 
 Build a deterministic English `choice` suite inspired by PolicyBench-XF. Give each case a structured state, a natural-language rendering, two explicit mutually exclusive definitions and stable action IDs. A rule evaluator computes the answer from the structured state. Keep that evaluator, IDs and hidden factors out of the model input.
 
-**Proposed inventory.** Use 80 development cases for debugging and reserve 80 separate calibration cases for the optional deferral study. Reserve 400 final base cases, 100 in each of four unseen rule families. Example families are refund thresholds, dispatch deadlines, stock replenishment and document completeness. Use distinct domains and templates for development and calibration. Freeze the generator, partitions, random seeds, wording and hashes before any model sees final items. No generated case enters the core training set.
+**Proposed inventory.** Use 80 development cases for debugging and reserve 80 separate calibration cases for the optional deferral study. Reserve 400 final base cases, 100 in each of four rule families whose domains, action names and wording never appear in training. Example families are refund thresholds, dispatch deadlines, stock replenishment and document completeness. Use distinct domains and templates for development and calibration. Freeze the generator, partitions, random seeds, wording and hashes before any model sees final items. Since the second amendment of 20 December 2026, a separate training suite of 400 groups in its own domains and wording joins decision training. No development, calibration or final case enters training.
 
 For each final case construct the following views. Keep all variants in the same partition and bootstrap group. Change one factor at a time.
 
@@ -162,7 +162,7 @@ Save the **actual initial weights**, then the first completed updates crossing e
 ### Decision training
 
 1. Replace the MLM head with the [shared option scorer](nanojev/heads.py). Give each option a marker, score its final hidden state and normalise over valid options only. Serialise the state and one question per sequence. Audit 512-token decision inputs for lost evidence before freezing a common limit. Use a longer common limit if the audit requires it and reprofile.
-2. Train all encoder weights and the decision head for three epochs at effective batch 16. With 4,800 questions this is 300 updates per epoch and **900 per run**. Start with AdamW, peak learning rate 0.00005, weight decay 0.01, 5% warm-up, cosine decay and clip norm 1. Use the same 900-step endpoint for the main comparison. Log validation curves each epoch.
+2. Train all encoder weights and the decision head for three epochs at effective batch 16. With 4,800 Typed Decisions questions and 4,400 labelled training rules this is 575 updates per epoch and **1,725 per run** (900 before the second amendment of 20 December 2026). Start with AdamW, peak learning rate 0.00005, weight decay 0.01, 5% warm-up, cosine decay and clip norm 1. Use the same 1,725-step endpoint for the main comparison. Log validation curves each epoch.
 3. Use soft cross-entropy against the published distributions, adding ranked probability score (RPS) for ordered questions with weight 1. The main comparison uses original examples only. Keep the data order, head initialisation, optimisation and tuning budget matched within each seed. Do not inherit fitted temperatures.
 4. Fit one positive [temperature per question type](https://proceedings.mlr.press/v70/guo17a.html) on calibration cases only, minimising soft cross-entropy. Report raw and calibrated metrics. A missing type, non-finite temperature or invalid distribution blocks a calibrated release.
 
@@ -193,13 +193,13 @@ Run the comparisons in order. The first trajectory supplies all four scratch che
 | Stage | Comparison | Extra decision updates | Running total |
 |---|---|---:|---:|
 | Feasibility | Verify fixtures, baselines and timing on development inputs | Diagnostic only | 0 |
-| Core endpoints | Initial, 25M and pretrained Ettin-17M, first fine-tuning seed | 2,700 | 2,700 |
-| Core repeats | Initial and 25M, two additional fine-tuning seeds each | 3,600 | 6,300 |
-| Core learning curve | 5M and 10M, first fine-tuning seed only | 1,800 | 8,100 |
-| Replication | Second trajectory’s own initial and 25M weights, three paired fine-tuning seeds | 5,400 | 13,500 |
-| Additional diagnostics | Complex rules, paraphrases and candidate omission on frozen models | 0 | 13,500 |
-| Consistency | Two new 25M runs per seed on the first trajectory | 5,400 | 18,900 |
-| RLCD | Two extra 300-step continuations per seed on the first trajectory | 1,800 | 20,700 |
+| Core endpoints | Initial, 25M and pretrained Ettin-17M, first fine-tuning seed | 5,175 | 5,175 |
+| Core repeats | Initial and 25M, two additional fine-tuning seeds each | 6,900 | 12,075 |
+| Core learning curve | 5M and 10M, first fine-tuning seed only | 3,450 | 15,525 |
+| Replication | Second trajectory’s own initial and 25M weights, three paired fine-tuning seeds | 10,350 | 25,875 |
+| Additional diagnostics | Complex rules, paraphrases and candidate omission on frozen models | 0 | 25,875 |
+| Consistency | Two new 25M runs per seed on the first trajectory | 10,350 | 36,225 |
+| RLCD | Two extra 575-step continuations per seed from step 1,150 on the first trajectory | 3,450 | 39,675 |
 
 The table counts neural decision-training updates only. Charge for diagnostics, baseline fitting, pretraining, evaluation and retries separately. Each pretraining trajectory costs 3,052 MLM updates. Paired-view updates can take more time than ordinary ones.
 
@@ -265,6 +265,15 @@ Before reporting benchmark numbers, compare identical stored predictions with th
 - **Meaning changes.** The 30-hour limit is now enforced as billable pod-hours from the ledger, not hands-on time; track hands-on time separately as before. `--spent` includes setup, and the ledger also charges each attempt from the pod's start, so setup can be counted twice. That errs on the safe side, and the ledger floor cannot be lowered.
 - **Decision length, 640 tokens.** The first prepare attempt audited every decision input before any training or scoring. At 512 tokens, 103 of 15,616 inputs would have lost evidence: 62 in fit, 2 in val, 5 in calibration and 34 in test, with the longest at 632. Rule and routing suites peak at 89. The common limit is now 640, the smallest multiple of 64 that keeps every input whole. No rows were dropped. Only the timing profile changes.
 - **Template balance.** With three threshold families and five final templates in blocks of four cases, the inclusive comparison splits 32/28 per template. That is the smallest possible imbalance, so it stays.
+
+**Second amendment, 20 December 2026, after development feasibility and before any final scoring.** It was made after seeing development results. No final item had been scored.
+
+- **Why.** Trained only on Typed Decisions, the pretrained Ettin control scored 0.00 on development rule pairs, against 0.25 for random guessing. It followed action names, not definitions: 95% of its answers flipped under misleading names, and removing the state changed nothing. Zero-shot transfer gave a floored primary outcome, so core could not answer the research question. The development suite also asked for bit positions that the tokenizer merges, for example `00001010` becomes `0000`, `101`, `0`, which the final suite never needs.
+- **Training rules.** A training suite of 400 groups with the same twelve views uses the four final operators (amount limit, time window, difference limit and two required items) in twelve new domains, with new action names, prompts and wording. Its hidden-value views have no answer and are excluded, leaving 4,400 labelled questions with one-hot targets. It uses its own random stream, so the final, calibration, routing and Typed Decisions files are byte-identical to before. Prepare refuses to continue if any domain, action name, prompt, masked policy wording or 13-word span is shared with the development, calibration or final suites. Every suite shares by design the two option definitions, the closing sentence "Follow the definitions even if names conflict.", the "Reference N. Recorded" state prefix and the four typo spellings. Training reuses the operators, so 10 of the 395 distinct final numeric designs (operator, fact, limit) also occur in training. Report the primary pair score again on the final groups whose design never occurs in training, as a sensitivity check.
+- **Training schedule.** Every arm trains on the 4,800 Typed Decisions fit questions and the 4,400 training rules, shuffled together. Three epochs at batch 16 give 1,725 updates per run. Everything else stays matched across arms. RLCD branches at step 1,150 and continues 575 steps.
+- **Development gate.** The flag suite is replaced by the four final operators in four development-only domains, with a third wording shared with neither training nor final. Calibration is unchanged and stays out of the gate.
+- **Question.** Given fixed decision training that includes rule supervision in other domains and wordings, does 25M-position MLM pretraining improve paired rule-reversal accuracy on unseen-domain final rules? The 5-point threshold, chance floor and analysis are unchanged.
+- **One attempt.** This configuration is fixed in advance, with no tuning. Feasibility reruns once. If the Ettin control's development pair lower bound is still not above 0.25, the study stops and reports the negative result. Every pilot is recorded.
 
 ## 9. Implementation plan
 

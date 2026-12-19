@@ -20,6 +20,12 @@ STAGES = {
 PARENT = dict(zip(list(STAGES)[1:], STAGES))
 # RLCD is an independent branch of the supervised model. Never load a consistency model.
 LABELS = {0: "initial", 611: "5M", 1221: "10M", 3052: "25M"}
+# Each decision run trains three epochs over 4,800 Typed Decisions questions and 4,400
+# labelled training rules at batch 16. RLCD branches after two epochs.
+RULE_TRAIN = 4400
+RUN = 1725
+EPOCH = RUN // 3
+FORK = 2 * EPOCH
 
 
 def require(condition, message):
@@ -121,7 +127,7 @@ def plan(stage, cfg):
         "requires": PARENT.get(stage),
         "cumulative_limit_usd": STAGES[stage],
         "mlm_positions": {"feasibility": 200, "core": 2852, "replication": 3052}.get(stage, 0) * 8192,
-        "decision_updates": len(runs) * (300 if stage == "rlcd" else 900),
+        "decision_updates": len(runs) * (RUN - FORK if stage == "rlcd" else RUN),
         "arms": runs,
         "discarded_mlm_positions": 8192 if stage == "feasibility" else 0,
         "diagnostic_updates": 20 if stage == "feasibility" else 0,

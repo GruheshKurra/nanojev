@@ -4,7 +4,7 @@ import math
 import time
 from pathlib import Path
 
-from mini.protocol import checksum, forecast, plan, require
+from mini.protocol import EPOCH, FORK, RUN, checksum, forecast, plan, require
 from mini.supervisor import event, lines, publish, read
 
 # Forecasts use the slowest of the most recent windows, so one slow window cannot block every retry.
@@ -31,9 +31,9 @@ def remaining(path, cfg, partial=False, progress=None):
         job["diagnostic_updates"] -= credit(path / "initial-1234", 0, 20)
     for label, seed in job["arms"]:
         if reused(path, label, seed):
-            job["decision_updates"] -= 900
+            job["decision_updates"] -= RUN
             continue
-        job["decision_updates"] -= credit(path / f"{label}-{seed}", 600 if stage == "rlcd" else 0, 900)
+        job["decision_updates"] -= credit(path / f"{label}-{seed}", FORK if stage == "rlcd" else 0, RUN)
     return job
 
 
@@ -80,7 +80,7 @@ def core_projection(cfg, timing, args, costs):
     """Planning scenario only. A new approval and reconciled invoice are always required."""
     job = plan("core", cfg)
     # The feasibility control is reused, so core trains one arm fewer.
-    job["decision_updates"] -= 900
+    job["decision_updates"] -= RUN
     runs = len(job["arms"])
     validation = 3 * runs * timing["validation_s"]
     evaluation = evaluation_estimate(timing, runs)
@@ -178,7 +178,7 @@ class Budget:
         latest = Path(latest)
         folder = latest.parent
         mlm = folder == self.path
-        first = (200 if self.path.name == "core" else 0) if mlm else (600 if self.path.name == "rlcd" else 0)
+        first = (200 if self.path.name == "core" else 0) if mlm else (FORK if self.path.name == "rlcd" else 0)
         previous = first + self.progress[folder]
         require(step > previous and history[-1]["step"] == step, "stale checkpoint")
         next_cursor = read(folder / "pending.json")
@@ -205,7 +205,7 @@ class Budget:
         costs = self.costs()
         # Final suites and calibration remain reserved in addition to remaining validation.
         validation_passes = (
-            sum(3 - self.progress[self.path / f"{label}-{seed}"] // 300 for label, seed in self.job["arms"])
+            sum(3 - self.progress[self.path / f"{label}-{seed}"] // EPOCH for label, seed in self.job["arms"])
             if self.validation_s and not args.close_partial
             else 0
         )

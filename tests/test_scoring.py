@@ -106,6 +106,7 @@ def test_development_pilot_never_requires_final_data(tmp_path, monkeypatch):
     write_jsonl(data / "fit.jsonl", (q.to_json() for q in qs[:15]))
     write_jsonl(data / "val.jsonl", (q.to_json() for q in qs[15:]))
     write_jsonl(data / "rules-dev.jsonl", benchmark.generate("dev"))
+    write_jsonl(data / "rules-train.jsonl", benchmark.generate("train")[:24])
     baselines.fit(path, data)
     cfg = EncoderConfig(16, 24, 1, 2, vocab_size=4096, pad_token_id=0)
     model = DecisionModel(cfg)

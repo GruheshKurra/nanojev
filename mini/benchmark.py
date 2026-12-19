@@ -8,12 +8,36 @@ from datetime import datetime
 from mini.protocol import require
 from nanojev.format import Option, Question
 
+# Development and training use the final operators in their own domains and wordings.
+# Family order: amount limit, time window, difference limit, two required items.
 DOMAINS = {
     "dev": [
-        ("parking permit", "waive", "charge"),
-        ("library card", "allow", "block"),
-        ("parcel tag", "ship", "hold"),
-        ("visitor badge", "admit", "wait"),
+        [("museum entry fee in euros", "waive", "charge")],
+        [("tram departure", "depart", "delay")],
+        [(("bikes rented", "bikes returned"), "lend", "pause")],
+        [("submitted permits", "admit", "block")],
+    ],
+    "train": [
+        [
+            ("booking deposit in euros", "confirm", "hold"),
+            ("parcel weight in kilograms", "send", "weigh"),
+            ("expense claim in dollars", "reimburse", "audit"),
+        ],
+        [
+            ("boarding", "board", "rebook"),
+            ("delivery slot", "deliver", "postpone"),
+            ("visit", "grant", "decline"),
+        ],
+        [
+            (("seats booked", "seats cancelled"), "open", "close"),
+            (("tickets printed", "tickets voided"), "issue", "recall"),
+            (("crates received", "crates damaged"), "store", "inspect"),
+        ],
+        [
+            ("attached forms", "process", "request"),
+            ("uploaded files", "verify", "reject"),
+            ("signed papers", "file", "chase"),
+        ],
     ],
     "cal": [
         ("storage voucher", "accept", "upgrade"),
@@ -28,7 +52,8 @@ DOMAINS = {
         ("document completeness", "accept", "return"),
     ],
 }
-SIZES = {"dev": 80, "cal": 80, "final": 400}
+SIZES = {"dev": 80, "cal": 80, "final": 400, "train": 400}
+STYLED = ("dev", "train")
 CROSS = ("original", "reverse", "pass0", "pass1", "fail0", "fail1")
 STABLE = ("reorder", "neutral", "misleading", "typo")
 # Misspellings rotate by case so no single token marks the typo view.
@@ -39,6 +64,12 @@ PROMPTS = {
     "cal": [
         "Under the local guideline the request qualifies if",
         "In this sample, eligibility depends on whether",
+    ],
+    "train": [
+        "Policy for this request: it is eligible when",
+        "This request is eligible only if",
+        "Grant eligibility whenever",
+        "Decision rule: eligibility holds when",
     ],
     "final": [
         "The request qualifies exactly when",
@@ -62,13 +93,13 @@ class Design:
 
 
 def design(split, family, i, rng):
-    if split in ("dev", "cal"):
-        # Numbered flags in development and character equality in calibration.
+    if split == "cal":
+        # Character equality in calibration.
         # The visible code keeps the same unrelated characters in all controls.
         positions = rng.sample(range(2, 9), 4)
-        alphabet = "01" if split == "dev" else "PQ"
+        alphabet = "PQ"
         code = rng.choices(alphabet, k=8)
-        good = "1" if split == "dev" else code[0]
+        good = code[0]
         bad = alphabet[1 - alphabet.index(good)]
         for pos, bit in zip(positions, (bad, good, bad, good), strict=True):
             code[pos - 1] = bit
@@ -77,7 +108,7 @@ def design(split, family, i, rng):
         both = "".join(code)
         code[positions[0] - 1] = code[positions[1] - 1] = bad
         neither = "".join(code)
-        return Design("flag" if split == "dev" else "match", (middle, both, neither), tuple(positions))
+        return Design("match", (middle, both, neither), tuple(positions))
 
     if family == 3:
         # Two required documents, one shared. Equal-size records prevent a count shortcut.
@@ -128,8 +159,6 @@ def qualifies(d, fact, rule):
     """Primary implementation uses only the structured state."""
     if fact is None:
         return None
-    if d.kind == "flag":
-        return fact[rule - 1] == "1"
     if d.kind == "match":
         return fact[rule - 1] == fact[0]
     if d.kind == "documents":
@@ -144,12 +173,64 @@ def clock(minutes):
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def render(d, field, fact, rule):
+def development(d, field, fact, rule):
+    """Development wording, distinct from both training and final wording."""
+    value = "unknown" if fact is None else fact
+    op = "does not exceed" if d.inclusive else "falls short of"
+    if d.kind == "clock":
+        end = "included" if d.inclusive else "excluded"
+        time = "unknown" if fact is None else clock(fact)
+        return (
+            f"{field} time = {time}.",
+            f"the {field} lies between {clock(d.modifier)} and {clock(rule)} with the end {end}",
+        )
+    if d.kind == "inventory":
+        first, second = field
+        return (
+            f"{first} = {value}. {second.capitalize()} = {d.modifier}.",
+            f"{first} less {second} {op} {rule}",
+        )
+    if d.kind == "documents":
+        docs = "unknown" if fact is None else ", ".join(fact)
+        return f"{field} = {docs}.", f"the {field} list has both {rule[0]} and {rule[1]}"
+    require(d.kind == "refund", "unknown policy")
+    return f"{field} = {value}.", f"the {field} {op} {rule}"
+
+
+def styled(d, field, fact, rule):
+    """Training wording. No policy wording is shared with the development, calibration or final suites."""
+    if d.kind not in ("refund", "clock", "inventory", "documents"):
+        require(False, "unknown policy")
+    value = "unknown" if fact is None else fact
+    op = "no more than" if d.inclusive else "less than"
+    if d.kind == "clock":
+        end = "not later than" if d.inclusive else "earlier than"
+        time = "unknown" if fact is None else clock(fact)
+        return (
+            f"{field} time = {time}.",
+            f"the {field} time is not earlier than {clock(d.modifier)} and {end} {clock(rule)}",
+        )
+    if d.kind == "inventory":
+        first, second = field
+        return (
+            f"{first} = {value}. {second.capitalize()} = {d.modifier}.",
+            f"{first} minus {second} is {op} {rule}",
+        )
+    if d.kind == "documents":
+        docs = "unknown" if fact is None else ", ".join(fact)
+        return f"{field} = {docs}.", f"the {field} include both {rule[0]} and {rule[1]}"
+    require(d.kind == "refund", "unknown policy")
+    return f"{field} = {value}.", f"the {field} is {op} {rule}"
+
+
+def render(d, field, fact, rule, split="final"):
     """Return the visible state and policy fragment, without the expected action."""
+    if split == "dev":
+        return development(d, field, fact, rule)
+    if split == "train":
+        return styled(d, field, fact, rule)
     value = "unknown" if fact is None else fact
     op = "at most" if d.inclusive else "below"
-    if d.kind == "flag":
-        return f"{field} flags = {value}.", f"flag {rule} from the left is 1"
     if d.kind == "match":
         return f"{field} code = {value}.", f"character {rule} from the left matches the first character"
     if d.kind == "clock":
@@ -181,11 +262,9 @@ def oracle(q):
     raw = fact[1]
     if raw == "unknown":
         return None
-    if match := re.search(r"flag (\d+) from the left is 1\.", q.text):
-        good = int(raw, 2) & (1 << (len(raw) - int(match[1])))
-    elif match := re.search(r"character (\d+) from the left matches the first character\.", q.text):
+    if match := re.search(r"character (\d+) from the left matches the first character\.", q.text):
         good = raw.startswith(raw[int(match[1]) - 1])
-    elif match := re.search(r"both documents ([A-Z]) and ([A-Z])\.", q.text):
+    elif match := re.search(r"both (?:documents )?([A-Z]) and ([A-Z])\.", q.text):
         submitted = raw.split(", ")
         good = match[1] in submitted and match[2] in submitted
     elif match := re.search(
@@ -193,6 +272,30 @@ def oracle(q):
     ):
         start, ready, end = (datetime.strptime(t, "%H:%M") for t in (match[1], raw, match[3]))
         good = start <= ready <= end and (ready != end or match[2] != "before")
+    elif match := re.search(
+        r"time is not earlier than (\d\d:\d\d) and (earlier than|not later than) (\d\d:\d\d)\.", q.text
+    ):
+        start, ready, end = (datetime.strptime(t, "%H:%M") for t in (match[1], raw, match[3]))
+        good = start <= ready <= end and (ready != end or match[2] != "earlier than")
+    elif match := re.search(r"^.* minus (.+) is (less than|no more than) (\d+)\.", q.text):
+        other = re.search(re.escape(match[1]) + r" = (\d+)\.", q.state, re.IGNORECASE)
+        require(other, "missing second quantity")
+        last = int(match[3]) - int(match[2] == "less than") + int(other[1])
+        good = int(raw) in range(last + 1)
+    elif match := re.search(
+        r"lies between (\d\d:\d\d) and (\d\d:\d\d) with the end (included|excluded)\.", q.text
+    ):
+        start, ready, end = (datetime.strptime(t, "%H:%M") for t in (match[1], raw, match[2]))
+        good = start <= ready <= end and (ready != end or match[3] == "included")
+    elif match := re.search(r"^.* less (.+) (falls short of|does not exceed) (\d+)\.", q.text):
+        other = re.search(re.escape(match[1]) + r" = (\d+)\.", q.state, re.IGNORECASE)
+        require(other, "missing second quantity")
+        last = int(match[3]) - int(match[2] == "falls short of") + int(other[1])
+        good = int(raw) in range(last + 1)
+    elif match := re.search(r" (falls short of|does not exceed) (\d+)\.", q.text):
+        good = int(raw) in range(int(match[2]) - int(match[1] == "falls short of") + 1)
+    elif match := re.search(r" is (less than|no more than) (\d+)\.", q.text):
+        good = int(raw) in range(int(match[2]) - int(match[1] == "less than") + 1)
     else:
         match = re.search(r" is (below|at most) (\d+)\.", q.text)
         require(match, "cannot parse policy")
@@ -209,7 +312,8 @@ def oracle(q):
 
 
 def group(split, family, i, rng):
-    field, yes, no = DOMAINS[split][family]
+    domains = DOMAINS[split][family]
+    field, yes, no = domains[i % len(domains)] if split in STYLED else domains
     case = f"{split}-{family}-{i:03d}"
     direction = i % 2
     order = [0, 1] if (i // 2) % 2 == 0 else [1, 0]
@@ -218,7 +322,7 @@ def group(split, family, i, rng):
         middle, both, neither = d.facts
         t, u, same = d.rules[direction], d.rules[1 - direction], d.rules[direction + 2]
         # E.g. 40 -> 45 and 40 -> 35 are equally long but change different digits.
-        base, reverse, control = [render(d, field, middle, rule)[1] for rule in (t, u, same)]
+        base, reverse, control = [render(d, field, middle, rule, split)[1] for rule in (t, u, same)]
         if all((a == b) == (a == c) for a, b, c in zip(base, reverse, control, strict=True)):
             break
     else:
@@ -241,7 +345,7 @@ def group(split, family, i, rng):
         threshold = u if view in ("reverse", "pass1", "fail1") else (same if view == "same" else t)
         action_ids = order[::-1] if view == "reorder" else order
         labels = {"neutral": neutral, "misleading": names[::-1]}.get(view, names)
-        evidence, policy = render(d, field, fact, threshold)
+        evidence, policy = render(d, field, fact, threshold, split)
         state = f"Reference {reference}. Recorded {evidence}"
         if view == "typo":
             state = state.replace("Recorded", TYPOS[reference % len(TYPOS)])
@@ -250,7 +354,7 @@ def group(split, family, i, rng):
         correct = None if eligible is None else int(not eligible)
         q = Question(
             case + "/" + view,
-            field,
+            field if isinstance(field, str) else field[0],
             split,
             "choice",
             state,

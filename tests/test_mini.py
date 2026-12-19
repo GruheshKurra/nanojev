@@ -38,16 +38,16 @@ def test_plan_is_inert(monkeypatch, capsys):
     monkeypatch.setattr("mini.run.execute", lambda *_: pytest.fail("execution attempted"))
     main()
     job = json.loads(capsys.readouterr().out)
-    assert job["decision_updates"] == 8100
+    assert job["decision_updates"] == 9 * 1725
     assert job["mlm_positions"] == 23363584
     assert len(job["arms"]) == 9
     assert forecast(job, 1, 2, 1, 600, 10000, 0.1, 100)["cumulative_usd"] == pytest.approx(
-        2 + 1.2 * (1 + (2336.3584 + 810 + 100 + 600) / 3600)
+        2 + 1.2 * (1 + (2336.3584 + 1552.5 + 100 + 600) / 3600)
     )
     with pytest.raises(ValueError):
         forecast(job, 1, float("nan"), 1, 600)
     cfg = config()
-    assert sum(plan(stage, cfg)["decision_updates"] for stage in cfg["ceilings"]) == 21600
+    assert sum(plan(stage, cfg)["decision_updates"] for stage in cfg["ceilings"]) == 22 * 1725 + 6 * 575
     cfg["model"]["repo"] = "unapproved"
     with pytest.raises(ValueError):
         validate(cfg)
@@ -290,6 +290,7 @@ def test_frozen_baseline_reload(tmp_path):
     cases = parse_rows([fixture(i) for i in range(3)])
     write_jsonl(tmp_path / "fit.jsonl", (q.to_json() for q in cases[:10]))
     write_jsonl(tmp_path / "val.jsonl", (q.to_json() for q in cases[10:]))
+    write_jsonl(tmp_path / "rules-train.jsonl", bench.generate("train")[:24])
     fit(tmp_path, tmp_path)
     assert rank(tmp_path, cases) == rank(tmp_path, cases)
     assert len(rank(tmp_path, cases)["tfidf"]) == 15

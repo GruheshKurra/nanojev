@@ -9,7 +9,7 @@ from scipy.sparse import hstack, vstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-from mini.data import inputs
+from mini.data import inputs, training_rules
 from mini.protocol import require
 from nanojev.scoring import tie_order
 from nanojev.utils import write_json
@@ -65,7 +65,7 @@ def hits(items, indices):
 
 
 def fit(path, prepared):
-    train, val = inputs(prepared, "fit"), inputs(prepared, "val")
+    train, val = inputs(prepared, "fit") + training_rules(prepared), inputs(prepared, "val")
     tf = TfidfVectorizer(ngram_range=(1, 2), max_features=50000, min_df=2)
     x = design(train, tf, True)
     xv = design(val, tf)

@@ -9,8 +9,8 @@ import torch
 from tqdm import trange
 
 from decision.train import evaluate, fit_temperatures, lr_at, to_device, training_step
-from mini.data import inputs
-from mini.protocol import LABELS, checksum, digest, require
+from mini.data import inputs, training_rules
+from mini.protocol import EPOCH, FORK, LABELS, RULE_TRAIN, RUN, checksum, digest, require
 from mini.supervisor import publish
 from nanojev.format import TYPE_IDS, TrainCollator
 from nanojev.heads import from_backbone, load_decision_model
@@ -271,7 +271,7 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
         if label == "ettin"
         else str(base / ("25M.pt" if paired or fork else label + ".pt"))
     )
-    parent = base / f"25M-{seed}" / "600.pt" if fork else None
+    parent = base / f"25M-{seed}" / f"{FORK}.pt" if fork else None
     identity = {
         "seed": seed,
         "label": label,
@@ -309,14 +309,18 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
     elif fork:
         original = dict(identity, label="25M", parent=None)
         start, history = restore(parent, model, opt, original)
-        require(start == 600, "missing fork state")
+        require(start == FORK, "missing fork state")
     require(torch.all(model.temperature == 1).item(), "inherited calibration")
-    items = inputs(data, "fit")
+    rules = training_rules(data)
+    items = inputs(data, "fit") + rules
     val = inputs(data, "val")
-    stop = 20 if pilot else 900
-    require(len(items) == 4800 and len(val) == 600 and start <= stop, "bad training partition or cursor")
+    stop = 20 if pilot else RUN
+    require(
+        len(items) == 4800 + RULE_TRAIN and len(rules) == RULE_TRAIN and len(val) == 600 and start <= stop,
+        "bad training partition or cursor",
+    )
     stream = list(batches(items, seed, d["batch_size"], d["epochs"]))
-    require(len(stream) == 900, "wrong schedule")
+    require(len(stream) == RUN, "wrong schedule")
     last = time.monotonic()
     torch.cuda.reset_peak_memory_stats()
 
@@ -342,9 +346,9 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
         collator = TrainCollator(qtok, paired, seed * 1000 + index, rename=False)
         batch = to_device(collator(stream[index]), "cuda")
         opt.zero_grad(set_to_none=True)
-        lr = lr_at(index, 900, d["lr"], d["warmup_frac"])
+        lr = lr_at(index, RUN, d["lr"], d["warmup_frac"])
         flags = {"no_consistency": label != "kl", "no_rlcd": not fork, "direct": label == "direct"}
-        if fork and (index == 600 or (index + 1) % 100 == 0):
+        if fork and (index == FORK or (index + 1) % 100 == 0):
             flags["variance_seed"] = seed * 10000 + index
         with autocast("cuda"):
             loss, parts = training_step(
@@ -369,12 +373,12 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
             **parts,
         )
         history.append(row)
-        if step % 300 == 0 or step == stop:
+        if step % EPOCH == 0 or step == stop:
             tic = time.monotonic()
             row["val"] = evaluate(model, qtok, val, d["eval_batch_size"], "cuda")
             row["eval_seconds"] = time.monotonic() - tic
-        if step == 600 and path.name == "core" and label == "25M":
-            save(out / "600.pt", model, opt, step, identity, history)
+        if step == FORK and path.name == "core" and label == "25M":
+            save(out / f"{FORK}.pt", model, opt, step, identity, history)
         if "val" in row or time.monotonic() - last >= 600:
             save(latest, model, opt, step, identity, history)
             write_json(out / "history.json", history)
@@ -393,7 +397,7 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
             all(torch.equal(v.cpu(), loaded.state_dict()[k]) for k, v in model.state_dict().items()),
             "reload mismatch",
         )
-    measured = history[600:] if fork else history
+    measured = history[FORK:] if fork else history
     timing = {
         "update_s": sum(r["seconds"] for r in measured) / len(measured),
         "validation_s": history[-1]["eval_seconds"],
@@ -402,7 +406,7 @@ def decision(path, cfg, qtok, label, seed, check, pilot=False):
     }
     files = ["history.json", "latest.pt"] + ([] if pilot else ["final.pt"])
     if path.name == "core" and label == "25M":
-        files.append("600.pt")
+        files.append(f"{FORK}.pt")
     write_json(
         done, {"identity": identity, "timing": timing, "hashes": {f: checksum(out / f) for f in files}}
     )
@@ -421,7 +425,7 @@ def reuse(out, identity):
     # Training files only. Development scores stay in feasibility.
     for name in [*json.loads((earlier / "trained.json").read_text())["hashes"], "trained.json"]:
         copyfile(earlier / name, out / name)
-    publish(out / "cursor.json", {"sha256": checksum(out / "latest.pt"), "step": 900})
+    publish(out / "cursor.json", {"sha256": checksum(out / "latest.pt"), "step": RUN})
 
 
 def verify_arm(out, identity):
@@ -430,7 +434,7 @@ def verify_arm(out, identity):
     if not identity["pilot"]:
         required.add("final.pt")
     if out.parent.name == "core" and identity["label"] == "25M":
-        required.add("600.pt")
+        required.add(f"{FORK}.pt")
     require(
         info["identity"] == identity
         and set(info["hashes"]) == required

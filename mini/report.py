@@ -10,7 +10,7 @@ from mini.benchmark import STABLE
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from mini.protocol import arms
+from mini.protocol import FORK, arms
 from mini.supervisor import lines as ledger_lines
 from mini.supervisor import reconciled
 
@@ -434,7 +434,7 @@ def model_section(path, lines, name, record):
     vals = [r for r in history if "val" in r]
     plt.plot([r["step"] for r in vals], [r["val"]["accuracy"] for r in vals], label="Validation")
     plot(path / name, "validation", "Decision update", "Teacher agreement")
-    measured = history[600:] if path.name == "rlcd" else history
+    measured = history[FORK:] if path.name == "rlcd" else history
     lines += [
         "",
         f"Measured {len(measured)} updates, {sum(r['sequences'] for r in measured):,} sequences and {sum(r['seconds'] for r in measured):.2f} update seconds. Validation took {sum(r.get('eval_seconds', 0) for r in measured):.2f} seconds.",

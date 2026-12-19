@@ -10,6 +10,11 @@
 - Changed legacy Gate C to use validation and delayed benchmark scoring. Hardened teacher calibration, required-file checks and metric validation.
 - Implementation only. No pod, training, performance measurement or approval to spend is recorded here.
 
+### 20 December 2026 · Rule training amendment
+
+- Feasibility blocked core: the Ettin control scored 0.00 on development rule pairs. Added a separate training rule suite (400 groups, twelve new domains, own wording) to every decision run, now 1,725 updates. Prepare checks it shares no domain, action name, prompt or 13-word span with any evaluated suite.
+- Replaced the flag-position development suite with the final operators in development-only domains and wording. Final, calibration, routing and Typed Decisions files are unchanged. See the second PRD amendment.
+
 ### 20 December 2026 · Second review fixes
 
 - Added an absolute chance floor to the verdict and evidence-use check. Feasibility now trains the Ettin control in full and blocks core unless it is above chance on development rules. Core reuses that run. See the PRD amendment.

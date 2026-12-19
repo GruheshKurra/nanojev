@@ -48,20 +48,24 @@ def test_rendered_decisions_ignore_stale_gold_and_names(state, policy, eligible)
 
 
 def test_domain_holdout_and_template_balance():
-    domains = set()
-    operators = set()
-    for partition, kinds in [
-        ("dev", {"flag"}),
-        ("cal", {"match"}),
-        ("final", {"refund", "clock", "inventory", "documents"}),
+    domains, names = set(), set()
+    final_kinds = {"refund", "clock", "inventory", "documents"}
+    for partition, kinds, count in [
+        ("dev", final_kinds, 4),
+        ("cal", {"match"}, 4),
+        ("final", final_kinds, 4),
+        ("train", final_kinds, 12),
     ]:
         suite = bench.generate(partition)
         assert len(suite) == bench.SIZES[partition] * 12
         families = {r["question"]["family"] for r in suite}
-        assert len(families) == 4 and not families & domains
-        assert {r["operator"] for r in suite} == kinds and not operators & kinds
+        actions = {o["name"] for r in suite for o in r["question"]["options"]} - {"A", "B"}
+        assert len(families) == count and not families & domains
+        assert {r["operator"] for r in suite} == kinds
+        if partition != "cal":
+            assert not actions & names
+            names.update(actions)
         domains.update(families)
-        operators.update(kinds)
         if partition == "final":
             counts = Counter(
                 (r["operator"], r["template"], r["correct"], r["question"]["gold"])
@@ -69,6 +73,29 @@ def test_domain_holdout_and_template_balance():
                 if r["view"] == "original"
             )
             assert len(counts) == 4 * 5 * 2 * 2 and set(counts.values()) == {5}
+
+
+def test_training_rules_are_separate_from_evaluated_rules():
+    from mini.data import separate
+
+    train = bench.generate("train")
+    held = [r for split in ("dev", "cal", "final") for r in bench.generate(split)]
+    assert separate(train, held)["shared"] == {"domains": 0, "names": 0, "prompts": 0, "wording": 0, "spans": 0}
+    with pytest.raises(ValueError, match="overlap"):
+        separate(train, held + train[:12])
+
+
+@pytest.mark.parametrize("split", ["dev", "train"])
+@pytest.mark.parametrize("family", range(4))
+def test_new_wordings_pass_the_oracle(split, family):
+    for i in range(12):
+        rows = bench.group(split, family, i, random.Random(90 + i))
+        views = {r["view"]: r for r in rows}
+        assert views["original"]["correct"] != views["reverse"]["correct"]
+        assert views["original"]["correct"] == views["same"]["correct"]
+        for r in rows:
+            q = Question.from_json(r["question"])
+            assert bench.oracle(q) == q.gold
 
 
 @pytest.mark.parametrize("family", range(4))
@@ -129,3 +156,27 @@ def test_compound_oracle_checks_rendering():
         assert q.options[bench.compound_oracle(q)].name == "refer"
         q.text = "An applicant qualifies if the age is at most 21."
         assert q.options[bench.compound_oracle(q)].name == "accept"
+
+
+def test_training_rules_reach_the_loss(tmp_path):
+    import torch
+
+    from decision.train import supervised_loss
+    from mini.data import training_rules
+    from nanojev.format import QuestionTokenizer, collate
+    from nanojev.utils import write_jsonl
+    from tests.test_format import FakeTokenizer
+
+    write_jsonl(tmp_path / "rules-train.jsonl", bench.generate("train")[:48])
+    rules = training_rules(tmp_path)
+    assert rules and all(q.target == q.effective_target() and sum(q.target) == 1 for q in rules)
+    weights = {"soft_weight": 1.0, "hard_weight": 0.0, "rps_weight": 1.0}
+    qtok = QuestionTokenizer(FakeTokenizer(), max_len=128)
+    batch = collate(rules[:8], qtok)
+    logits = torch.zeros(8, batch["opt_mask"].shape[1], requires_grad=True)
+    loss = supervised_loss(logits, batch, weights)
+    loss.backward()
+    assert loss.item() > 0.5 and logits.grad.abs().sum() > 0
+    for q in rules[:8]:
+        q.target = None
+    assert supervised_loss(torch.zeros_like(logits), collate(rules[:8], qtok), weights).item() == 0
