@@ -10,6 +10,10 @@
 - Changed legacy Gate C to use validation and delayed benchmark scoring. Hardened teacher calibration, required-file checks and metric validation.
 - Implementation only. No pod, training, performance measurement or approval to spend is recorded here.
 
+### 20 December 2026 · Study stopped at feasibility
+
+- The single attempt under the rule training amendment failed the gate: Ettin development pair accuracy 0.025, 95% interval 0.000 to 0.062, against chance 0.25. As pre-registered, the study stops with a negative result. Core never ran and no final item was scored. Total spend about 1.19 USD. Recorded in the PRD.
+
 ### 20 December 2026 · Rule training amendment
 
 - Feasibility blocked core: the Ettin control scored 0.00 on development rule pairs. Added a separate training rule suite (400 groups, twelve new domains, own wording) to every decision run, now 1,725 updates. Prepare checks it shares no domain, action name, prompt or 13-word span with any evaluated suite.

@@ -8,7 +8,7 @@ Can a 17M-parameter encoder follow a changed policy, use the facts in the reques
 
 **First milestone.** Start with a proposed 5 USD feasibility stage. Aim to finish the core study within **10 USD cumulative and 30 active hours**. Compare the initial encoder with its 5M, 10M and 25M checkpoints, pretrained Ettin-17M and inexpensive non-neural controls. Prioritise independent replication before adding training objectives or product features. See [stop rules](#8-compute-and-stop-rules) for later stages.
 
-**Status** — The v0.3 mini runner and checks are implemented. No completed training run, verified runtime or nanoJev score is on record. Follow the [mini runbook](README.md#before-any-paid-work) for the first study. The original 68M and 150M experiments are separate. The [original plan](#original-plan) is preserved for reference. Nothing here authorises spending, deployment, publication, submission or a change to repository visibility.
+**Status** — **Stopped at feasibility, 20 December 2026.** The pretrained Ettin control stayed below chance on development rule pairs before and after the second amendment, so core never ran and no final item was scored. See [the result](#feasibility-result-20-december-2026). No nanoJev score is on record. Follow the [mini runbook](README.md#before-any-paid-work) for the first study. The original 68M and 150M experiments are separate. The [original plan](#original-plan) is preserved for reference. Nothing here authorises spending, deployment, publication, submission or a change to repository visibility.
 
 [Research](#1-research-question) · [Evidence](#2-prior-work) · [Data](#3-data-and-splits) · [Benchmark](#4-paired-benchmark) · [Training](#5-training-recipe) · [Comparisons](#6-experiment-budget) · [Evaluation](#7-evaluation) · [Cost](#8-compute-and-stop-rules) · [Build plan](#9-implementation-plan) · [Release](#10-deliverables)
 
@@ -274,6 +274,21 @@ Before reporting benchmark numbers, compare identical stored predictions with th
 - **Development gate.** The flag suite is replaced by the four final operators in four development-only domains, with a third wording shared with neither training nor final. Calibration is unchanged and stays out of the gate.
 - **Question.** Given fixed decision training that includes rule supervision in other domains and wordings, does 25M-position MLM pretraining improve paired rule-reversal accuracy on unseen-domain final rules? The 5-point threshold, chance floor and analysis are unchanged.
 - **One attempt.** This configuration is fixed in advance, with no tuning. Feasibility reruns once. If the Ettin control's development pair lower bound is still not above 0.25, the study stops and reports the negative result. Every pilot is recorded.
+
+### Feasibility result, 20 December 2026
+
+The single attempt under the second amendment failed the gate, so the study stops here. Core, replication and every later stage stay off. No final, calibration or held-out Typed Decisions test item was scored.
+
+| Run | Prepare manifest | Feasibility manifest | Ettin dev pair accuracy | 95% interval | Chance |
+|---|---|---|---:|---|---:|
+| Before the second amendment | `c03c0a85…` | `491a10e5…` | 0.000 | 0.000 to 0.000 | 0.25 |
+| After the second amendment | `8291145f…` | `00343076…` | 0.025 | 0.000 to 0.062 | 0.25 |
+
+- **No rule reading.** After 1,725 updates with rule supervision, the Ettin control answered 51% of original and 51% of edited development questions correctly and gave the same answer to both in 51% of groups. Removing the state or the definitions barely changed this. It got all six views right in no group.
+- **Typed Decisions did train.** Validation teacher agreement reached 65% at step 1,150, against 32% for the 20-step pilot of the initial encoder.
+- **Not measured.** Accuracy on the training rules themselves was not recorded. The result cannot separate a failure to fit rule supervision from a failure to transfer it to new domains and wording.
+- **Reading.** Under this recipe, a 17M encoder, even one pretrained on 2T tokens, does not learn to apply threshold, window, difference and document rules from their wording. Whether MLM pretraining helps rule following therefore cannot be measured at this scale. A future study would need a model that clears the development gate first, for example a larger encoder or more rule supervision, under a new pre-registration.
+- **Cost.** Prepare and feasibility across both attempts cost about 1.19 USD of the 5 USD ceiling.
 
 ## 9. Implementation plan
 
