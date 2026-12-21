@@ -1,0 +1,35 @@
+run	stage	steps	tokens	val_loss	device	status
+overfit	pretrain	300	2457600	9.6085	mps	overfit
+mac10m	pretrain	200	6553600	6.7629	mps	stopped (resume test)
+mac10m	pretrain	305	9994240	6.3540	mps	kept
+timing	finetune	20		val_acc=0.3967 kl=0.4549 brier=0.2454	mps	diagnostic
+ft-random	finetune	750		val_acc=0.5750 kl=0.3015 brier=0.1720	mps	kept
+ft-mac10m	finetune	750		val_acc=0.6150 kl=0.2772 brier=0.1583	mps	kept
+ft-ettin	finetune	1350		val_acc=0.7533 kl=0.1384 brier=0.0793	mps	kept
+gpu10m	pretrain	200	6553600	6.7616	cuda	kept
+pt1b	pretrain	30517	999981056	2.8170	cuda	kept
+pt1b-10m	pretrain	305	9994240	7.5108	mps	kept
+mac-ft1-0tok-s0	finetune	750		val_acc=0.5750 kl=0.3015 brier=0.1720	mps	kept
+ft1-0tok-s0	finetune	750		val_acc=0.5917 kl=0.3009 brier=0.1709	cuda	kept
+ft1-0tok-s2	finetune	750		val_acc=0.6117 kl=0.2957 brier=0.1674	cuda	kept
+ft1-0tok-s1	finetune	750		val_acc=0.5850 kl=0.3011 brier=0.1724	cuda	kept
+ft1-10m-s0	finetune	750		val_acc=0.5617 kl=0.3051 brier=0.1748	cuda	kept
+ft1-10m-s1	finetune	750		val_acc=0.6183 kl=0.2787 brier=0.1588	cuda	kept
+ft1-10m-s2	finetune	750		val_acc=0.6283 kl=0.2875 brier=0.1617	cuda	kept
+ft1-100m-s0	finetune	900		val_acc=0.6317 kl=0.2746 brier=0.1594	cuda	kept
+ft1-100m-s1	finetune	750		val_acc=0.6317 kl=0.2881 brier=0.1639	cuda	kept
+ft1-100m-s2	finetune	1050		val_acc=0.6700 kl=0.2737 brier=0.1551	cuda	kept
+ft1-300m-s0	finetune	1200		val_acc=0.6900 kl=0.2178 brier=0.1241	cuda	kept
+ft1-300m-s1	finetune	1050		val_acc=0.6567 kl=0.2635 brier=0.1526	cuda	kept
+ft1-300m-s2	finetune	1350		val_acc=0.6900 kl=0.2151 brier=0.1224	cuda	kept
+ft1-1b-s0	finetune	1350		val_acc=0.7200 kl=0.2030 brier=0.1159	cuda	kept
+ft1-1b-s1	finetune	1500		val_acc=0.7233 kl=0.1865 brier=0.1078	cuda	kept
+ft1-1b-s2	finetune	1050		val_acc=0.6667 kl=0.2178 brier=0.1270	cuda	kept
+ft1-ettin-s1	finetune	1200		val_acc=0.7750 kl=0.1368 brier=0.0773	cuda	kept
+ft1-ettin-s0	finetune	1500		val_acc=0.7683 kl=0.1505 brier=0.0849	cuda	kept
+ft1-ettin-s2	finetune	1500		val_acc=0.7650 kl=0.1241 brier=0.0695	cuda	kept
+pilot-1b	finetune	-		see BUILD.md, policy pairs not learned	cuda	diagnostic
+pilot-ettin	finetune	-		see BUILD.md, policy pairs not learned	cuda	diagnostic
+diag-1b	finetune	29920		policy_dev_pair=0.098	cuda	diagnostic
+diag-ettin	finetune	29920		policy_dev_pair=0.015	cuda	diagnostic
+diag-told-1b	finetune	705		policy_dev_pair=1.000	cuda	diagnostic

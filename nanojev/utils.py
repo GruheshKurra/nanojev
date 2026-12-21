@@ -18,7 +18,9 @@ def set_seed(seed):
 
 
 def device():
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def autocast(dev):

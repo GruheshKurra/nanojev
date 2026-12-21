@@ -1,144 +1,106 @@
 # nanoJev
 
-**When does a small encoder learn to follow a changed rule?**
+A 17M-parameter text encoder pretrained from scratch on 1 billion tokens, then fine-tuned to answer typed questions (yes/no, multiple choice, score) with a probability for each option.
 
-A £75 refund qualifies under a £100 limit. Change the limit to £50 and the answer changes. Now ask both questions again with £25, then £125. A model that ignores the amount can get the first pair right and still fail the six-question check.
+**Status:** experiments ended December 2026. The code was written largely with Claude.
 
-[Study protocol](PRD.md) · [Changelog](CHANGELOG.md) · [Mini config](configs/mini.yaml) · [Licence](LICENSE)
+## Results
 
-## Status
+### 1. Pretraining helps
 
-**Stopped at the feasibility gate on 20 December 2026, with a negative result.**
+Accuracy on [Typed Decisions](https://huggingface.co/datasets/LocalLLaMA/typed-decisions), mean ± standard deviation over three fine-tuning seeds:
 
-Before comparing my own checkpoints, the gate trains a pretrained Ettin-17M control and checks that it can follow rules on development cases. It failed twice, so the main study never ran.
+| Model | Accuracy | KL after calibration (lower is better) |
+|---|---:|---:|
+| TF-IDF baseline | 0.592 | 0.305 |
+| nanoJev, no pretraining | 0.596 ± 0.014 | 0.299 |
+| nanoJev, 10M tokens | 0.603 ± 0.036 | 0.290 |
+| nanoJev, 100M tokens | 0.644 ± 0.022 | 0.279 |
+| nanoJev, 300M tokens | 0.679 ± 0.019 | 0.232 |
+| **nanoJev, 1B tokens** | **0.703 ± 0.032** | **0.202** |
+| [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m), same architecture, released weights | 0.769 ± 0.005 | 0.137 |
 
-| Attempt | Ettin pair accuracy | 95% interval | Chance |
-|---|---:|---|---:|
-| Typed Decisions training only | 0.000 | 0.000 to 0.000 | 0.25 |
-| With rule training added | 0.025 | 0.000 to 0.062 | 0.25 |
+With 1B tokens, nanoJev is 10.7 points better than with no pretraining (95% interval 7.1 to 14.3) and 6.6 points behind Ettin (4.0 to 9.3). The intervals cover which cases were sampled, not training seeds.
 
-- **What ran.** Prepare and feasibility, twice. Feasibility times 200 pretraining steps, runs a 20-step decision pilot and trains the Ettin control for 1,725 updates.
-- **What never ran.** The 25M-position pretraining run and the checkpoint comparison. No final, calibration or Typed Decisions test item was scored. No nanoJev model has a score.
-- **What the control did.** After rule training it got 51% of original and 51% of edited questions right, and all six views right in no group. Removing the state or the definitions barely changed its answers.
-- **Typed Decisions did train.** Validation agreement with the teacher reached 65% at step 1,150, against 32% for the 20-step pilot of the untrained encoder.
-- **Not measured.** Accuracy on the training rules. The result can't separate failing to fit the rule data from failing to transfer it.
-- **Cost.** About 1.19 USD of the 5 USD ceiling.
+### 2. It does not follow a written rule
 
-The full record is in the [PRD result](PRD.md#feasibility-result-20-december-2026).
+Typed Decisions contains no written policies, so a separate test asks whether a model uses one. The case stays the same, only the rule changes, and the right answer flips. A pair counts only if both answers are right. Random guessing scores 0.25 and ignoring the rule scores 0.
 
-## The question
+**After normal fine-tuning** (240 test groups, three seeds):
 
-1. Take one encoder of about 17M parameters (7 layers, width 256) with the Ettin tokenizer.
-2. Pretrain it from random weights with masked language modelling on FineWeb-Edu and English Wikipedia.
-3. Save it at 0, 5M, 10M and 25M token positions.
-4. Give every checkpoint identical decision training: 4,800 Typed Decisions questions and 4,400 training rules, 1,725 updates.
-5. Test each one on rules in domains and wording it has never seen.
+| Pairs with both answers right | nanoJev 1B | Ettin-17M |
+|---|---:|---:|
+| Original question | 0.011 | 0.021 |
+| Direct yes/no question | 0.019 | 0.001 |
 
-Does more pretraining make the model better at following a rule that changes? The planned threshold was a gain of 5 points at 25M over step zero, across three fine-tuning seeds, with a 95% lower bound above zero.
+**After training on generated policy questions only** (no Typed Decisions questions, one seed). A first pilot that mixed both kinds of question also failed. These scores are on 120 separate groups written in the same style as the training questions. The test above was not run on these models.
 
-## How a rule group is scored
+| Training | Questions | Steps | nanoJev 1B | Ettin-17M |
+|---|---:|---:|---:|---:|
+| Policy states a rule | 47,872 | 29,920 | 0.098 | 0.015 |
+| Control: policy states the outcome | 4,496 | 705 | 1.000 | not run |
 
-The final suite has 400 groups in four families: refund limits, dispatch windows, reserved stock and document sets. Each group crosses two rules with three facts, which gives six decisions.
+The control removes the need to compare the rule with the case, and nanoJev learned it with far less training. So the training code works, and the model can use an outcome it is given. Neither model learned to apply a rule to the facts of a case: both ended far below the 0.80 set in advance as "learned".
 
-- **Pair score.** Both the original decision and the decision under the reversed rule are right. Two independent guesses give 0.25.
-- **All-six score.** All six crossed decisions are right. Guessing gives 1 in 64.
-- **Other views.** Reordered options, neutral names, misleading names, a typo, a rule edit that keeps the outcome and a hidden fact. Each group has 12 inputs.
+### Limits
 
-The gate needs the control's pair score to have a 95% lower bound above 0.25. A gain only counts as rule following under the same test.
+- Accuracy means agreement with a teacher model's answers, not correct business decisions.
+- These are validation scores. The same split picked the best epoch, so they are slightly optimistic. The test split was never read.
+- There is one pretraining run. The 10M, 100M and 300M models are checkpoints from inside it, not separately finished runs.
+- The policy-training result is one seed and one recipe. nanoJev 1B had begun to improve on number limits when training ended, so this does not show that a 17M encoder cannot learn rules.
+- For number limits, the case alone gives a partial clue to the answer. The pair score is not affected, but plain accuracy on those questions is.
+- Related work already covers models ignoring a supplied rule, and training on paired cases at 4B parameters. See the literature check in [BUILD.md](BUILD.md).
 
-## What is in the repo
+## How it works
+
+1. **Data:** 900M tokens of FineWeb-Edu and 100M of English Wikipedia, cut into 1,024-token windows.
+2. **Pretraining:** hide 30% of the tokens and predict them. 30,517 steps took 47 minutes on one RTX 4090. Validation loss fell from 10.88 to 2.80.
+3. **Fine-tuning:** each option gets a marker token. A small head scores the markers. The loss is cross-entropy against the teacher's probabilities.
+4. **Evaluation:** the benchmark's own scoring formulas, a TF-IDF baseline, three fine-tuning seeds for the main results, and comparisons fixed before the results were seen.
+
+The encoder has 7 layers, width 256, 4 heads and 16.9M parameters, in the ModernBERT shape. With Ettin's released weights loaded, it gives the same outputs as the reference implementation on two test texts. All rented GPU time cost about 2 USD.
+
+## Run it
+
+Weights and data are not in the repository.
+
+```bash
+uv sync                                                   # Linux with an NVIDIA GPU
+uv pip install "huggingface-hub>=0.34,<1.0" trackio==0.20.2
+source .venv/bin/activate
+
+python -m pytest tests
+python parity.py                                          # encoder against Ettin
+python prepare.py --tokens 1e9 --wiki 0.1 --out data/1b
+python pretrain.py --name pt1b --data data/1b --tokens 1e9 --snapshots 100e6,300e6 --save-every 1000
+python pretrain.py --name pt1b-10m --data data/1b --tokens 1e9 --max-steps 305
+PY=python ./stage1.sh                                     # 18 fine-tuning runs
+python baselines.py && python compare.py                  # accuracy table
+python policyscore.py                                     # written-rule table
+python example.py runs/ft1-1b-s0/final.pt                 # one refund case
+```
+
+The policy-training runs. Scores are in each run's `report.json`, under `history` as `policy_dev_pair`:
+
+```bash
+FLAGS="--seed 9 --policy-only --epochs 20 --patience 99 --policy-groups 500"
+python finetune.py --name diag-1b --backbone runs/pt1b/final.pt $FLAGS
+python finetune.py --name diag-ettin --backbone ettin $FLAGS
+python told_control.py --name diag-told-1b --backbone runs/pt1b/final.pt --seed 9 --policy-only --epochs 5 --patience 99
+```
+
+The code here is the final version. Some reported runs used slightly earlier versions, noted in [BUILD.md](BUILD.md).
+
+## Files
 
 | Path | Contents |
 |---|---|
-| `nanojev/` | Encoder, option-scoring head, losses, input format, metrics and inference |
-| `pretrain/` | Masked language modelling data and training loop |
-| `mini/` | The study: data, rule benchmark, training, evaluation, report, budget and pod guard |
-| `configs/mini.yaml` | Pinned models, datasets, seeds and settings |
-| `decision/` | Decision training code, shared with the older pipeline |
-| `tests/` | Unit and integration tests |
-| `scripts/mini_checks.sh` | Lint and test runner |
-| `legacy/` | The older 68M and 150M pipeline and its original plan. See the note below. |
-
-`mini/demo.py` and `nanojev/predict.py` need a finished core study, which doesn't exist yet.
-
-## Run the checks
-
-```bash
-PYTHON=/path/to/python bash scripts/mini_checks.sh unit
-```
-
-This runs lint and the format, metric and loss tests on any machine. `bash scripts/mini_checks.sh integration` runs the full suite and belongs on the pod, inside tmux.
-
-## Before any paid work
-
-The study is stopped. This section stays for reference. Every paid stage needs explicit approval and the actual bill so far.
-
-Use a Git checkout on persistent storage, Linux x86-64, one CUDA GPU, Python 3.12, uv and a named tmux session.
-
-```bash
-uv sync --locked --python 3.12 --group dev
-.venv/bin/python -m mini.run prepare
-.venv/bin/python -m mini.run feasibility
-```
-
-Without `--execute`, the runner only prints its plan. To run a stage:
-
-```bash
-.venv/bin/python -m mini.run "$STAGE" --execute \
-  --approved-usd "$APPROVED" --spent "$SPENT" --rate "$HOURLY" \
-  --storage "$REMAINING_FEES" \
-  --overhead-s "$OVERHEAD" --positions-s "$POSITIONS_PER_SECOND" \
-  --update-s "$SECONDS_PER_DECISION_UPDATE" --evaluation-s "$TOTAL_EVAL_SECONDS" \
-  "${STAGE_FLAGS[@]}"
-```
-
-| Stage | Work | Proposed cumulative ceiling |
-|---|---|---:|
-| prepare | Tests, token audit, split manifests, generated cases and tokenisation | 5 USD |
-| feasibility | Timing, replay check and the Ettin control gate | 5 USD |
-| core | Pretraining, eight specialist runs, scoring and report | 10 USD |
-| replication | A second pretraining seed with six endpoint runs | 15 USD |
-| diagnostics, consistency, rlcd | Optional extensions | 20 USD |
-
-**Rules that held up in practice.**
-
-1. **Set `stopAt` when you create or start the pod**, using the account key. RunPod stops the pod within about 90 seconds of that time. A test on 19 December 2026 confirmed it. A pod's own key can stop the pod but can't change `stopAt`.
-2. **The worker checks before it works.** It refuses to start if the live rate is above `--rate`, or if `stopAt` is missing or later than the budget allows. It stops its own pod when the work ends or fails.
-3. **`--spent` is the real bill** from the RunPod console, storage included. `ledger.jsonl` records every attempt, and spend is never accepted below the ledger's worst case.
-4. **Review prepare before feasibility.** Read the audit files, then pass `--audit "$PREPARE_SHA256"` to every later stage. Add `--open-final` only after freezing the models and prediction rules.
-5. **An attempt that overran blocks every stage** until you launch with `--reviewed-overrun "$ATTEMPT" "$NOTE"`.
-6. **Confirm the stop in the console** after each attempt. Storage still costs money after shutdown.
-
-Results go to `/workspace/nanojev-results/mini/`. The full protocol is in [PRD section 8](PRD.md#8-compute-and-stop-rules).
-
-**Older pipeline.** Everything in `legacy/` (`data/`, `evals/`, `scripts/`, the `smoke`, `poc` and `full` configs and [the original plan](legacy/ORIGINAL-PLAN.md)) belongs to the earlier 68M and 150M plan. They load a 30B teacher and would spend compute outside this study. The changelog records no run of them.
-
-## Licence
-
-[Apache-2.0](LICENSE) for the code. Each data source keeps its own licence. Revisions are pinned in [mini.yaml](configs/mini.yaml). Check the terms again before any release.
-
-| Source | Used for | Licence |
-|---|---|---|
-| `jhu-clsp/ettin-encoder-17m` | Tokenizer and control | MIT |
-| `LocalLLaMA/typed-decisions` | Decision training and test | Apache-2.0 |
-| `HuggingFaceFW/fineweb-edu` | Pretraining | ODC-By |
-| `wikimedia/wikipedia` (`20231101.en`) | Pretraining | CC-BY-SA-3.0, GFDL |
-
-The older pipeline also names these sources.
-
-| Source | Used for | Licence |
-|---|---|---|
-| `tau/commonsense_qa` | `choice` training | MIT |
-| `stanfordnlp/snli` | `choice` and `noul` training | CC-BY-SA-4.0 |
-| `google/boolq` | `noul` training | CC-BY-SA-3.0 |
-| `clinc/clinc_oos` | `choice` training | CC-BY-3.0 |
-| `google-research-datasets/go_emotions` | `choice` training | Apache-2.0 |
-| `google/civil_comments` | `noul` and `score` training | CC0-1.0 |
-| `Qwen/Qwen3-30B-A3B` and its `RedHatAI` quantised copy | Teacher labels | Apache-2.0 |
-| JevBench public split | Evaluation | MIT per item |
-| `PolyAI/banking77` | Evaluation | CC-BY-4.0 |
-| `AreLit/PhishNChips` | Evaluation | Listed as "other". Read the terms before publishing numbers. |
-| `nyu-mll/glue` | Encoder probe | Listed as "other" |
-
-- **Share-alike.** The two CC-BY-SA training sets need a decision before any weights are released.
-- **Left out on purpose.** `SetFit/sst5` has no licence in its metadata. `stanfordnlp/imdb` is listed as "other". ANLI and `Tobi-Bueck/customer-support-tickets` are CC-BY-NC.
+| `prepare.py`, `windows.py`, `masking.py` | Pretraining data |
+| `pretrain.py`, `evalval.py` | Pretraining, and its loss on the full validation set |
+| `finetune.py`, `baselines.py`, `compare.py`, `stage1.sh` | Fine-tuning, baselines and the comparison |
+| `policytest.py`, `policyscore.py` | The written-rule test and its scorer |
+| `policytrain.py`, `told_control.py` | Policy training pairs and the control |
+| `nanojev/` | Encoder, option head, input format, losses and metrics |
+| `tests/` | Tests for the library, the policy test and the training pairs |
+| [BUILD.md](BUILD.md) | Full record of decisions, runs, problems and reviews |
+| [PRD.md](PRD.md) | The original, longer plan. Only its first run was done |
