@@ -5,8 +5,8 @@ purpose: PRD C5 excludes evaluation families from training, and the general mode
 
 The raw teacher answers are saved before parsing, so a parser change never needs the GPU again.
 
-Run in .venv-vllm: python -m data.synth_generate --config configs/poc.yaml
-Parse saved answers again: python -m data.synth_generate --config configs/poc.yaml --from_raw
+Run in .venv-vllm: python -m legacy.data.synth_generate --config legacy/configs/poc.yaml
+Parse saved answers again: python -m legacy.data.synth_generate --config legacy/configs/poc.yaml --from_raw
 """
 
 import argparse
@@ -188,7 +188,7 @@ def parse_all(raw):
 def generate(cfg):
     from vllm import SamplingParams
 
-    from data.teacher import chat_prompt, load_teacher
+    from legacy.data.teacher import chat_prompt, load_teacher
 
     synth = cfg["data"]["synth"]
     families, prompts = build_prompts(synth["num_states"], random.Random(cfg["seed"]))

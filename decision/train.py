@@ -3,11 +3,11 @@
 The same script trains my backbone and the Ettin control, so only the starting weights differ (PRD C6).
 
 Run:
-  python -m decision.train --config configs/poc.yaml --backbone scratch --name general
-  python -m decision.train --config configs/poc.yaml --backbone control --name control
-  python -m decision.train --config configs/poc.yaml --variant td --init <general>/final.pt --name td
-  python -m decision.train --config configs/poc.yaml --variant td --backbone control --init <control>/final.pt --name control_td
-  python -m decision.train --config configs/poc.yaml --backbone control --name no_rlcd --no_rlcd
+  python -m decision.train --config legacy/configs/poc.yaml --backbone scratch --name general
+  python -m decision.train --config legacy/configs/poc.yaml --backbone control --name control
+  python -m decision.train --config legacy/configs/poc.yaml --variant td --init <general>/final.pt --name td
+  python -m decision.train --config legacy/configs/poc.yaml --variant td --backbone control --init <control>/final.pt --name control_td
+  python -m decision.train --config legacy/configs/poc.yaml --backbone control --name no_rlcd --no_rlcd
 """
 
 import argparse

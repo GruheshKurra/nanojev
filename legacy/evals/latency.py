@@ -1,6 +1,6 @@
 """Latency with 1, 10 and 50 questions per call, on the pod GPU or on CPU.
 
-Run: python -m evals.latency --config configs/poc.yaml --name general --device cuda
+Run: python -m legacy.evals.latency --config legacy/configs/poc.yaml --name general --device cuda
 """
 
 import argparse
@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from evals.common import load_run
+from legacy.evals.common import load_run
 from nanojev.config import load_config, results_dir
 from nanojev.predict import predict_probs
 from nanojev.scoring import SCORER_REVISION

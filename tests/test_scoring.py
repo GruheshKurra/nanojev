@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from evals.jevbench_adapter import tier_summary
+from legacy.evals.jevbench_adapter import tier_summary
 from mini import baselines, benchmark, evaluate
 from mini.metrics import aggregate, comparison, evidence_use, groups, typed, verdict
 from nanojev.format import QuestionTokenizer

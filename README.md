@@ -56,7 +56,8 @@ The gate needs the control's pair score to have a 95% lower bound above 0.25. A 
 | `configs/mini.yaml` | Pinned models, datasets, seeds and settings |
 | `decision/` | Decision training code, shared with the older pipeline |
 | `tests/` | Unit and integration tests |
-| `data/`, `evals/`, `scripts/` | Mostly the older 68M and 150M pipeline. See the note below. |
+| `scripts/mini_checks.sh` | Lint and test runner |
+| `legacy/` | The older 68M and 150M pipeline and its original plan. See the note below. |
 
 `mini/demo.py` and `nanojev/predict.py` need a finished core study, which doesn't exist yet.
 
@@ -110,7 +111,7 @@ Without `--execute`, the runner only prints its plan. To run a stage:
 
 Results go to `/workspace/nanojev-results/mini/`. The full protocol is in [PRD section 8](PRD.md#8-compute-and-stop-rules).
 
-**Older pipeline.** `scripts/pod_setup.sh`, `scripts/run_all.sh` and the `smoke`, `poc` and `full` configs belong to the earlier 68M and 150M plan. They load a 30B teacher and would spend compute outside this study. The changelog records no run of them.
+**Older pipeline.** Everything in `legacy/` (`data/`, `evals/`, `scripts/`, the `smoke`, `poc` and `full` configs and [the original plan](legacy/ORIGINAL-PLAN.md)) belongs to the earlier 68M and 150M plan. They load a 30B teacher and would spend compute outside this study. The changelog records no run of them.
 
 ## Licence
 

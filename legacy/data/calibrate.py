@@ -2,7 +2,7 @@
 
 The gold questions are split in half: one half fits the temperature, the other half measures ECE.
 
-Run: python -m data.calibrate --config configs/poc.yaml
+Run: python -m legacy.data.calibrate --config legacy/configs/poc.yaml
 """
 
 import argparse

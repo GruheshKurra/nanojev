@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 import torch
 
-from data import recast
-from data.calibrate import fit_temperature as fit_teacher_temperature
-from data.contamination import ngrams
-from data.synth_generate import FAMILIES, build_prompts, parse_all, parse_case
 from decision.train import lr_at as decision_lr
 from decision.train import training_step
+from legacy.data import recast
+from legacy.data.calibrate import fit_temperature as fit_teacher_temperature
+from legacy.data.contamination import ngrams
+from legacy.data.synth_generate import FAMILIES, build_prompts, parse_all, parse_case
 from nanojev.config import load_config
 from nanojev.format import Option, Question, QuestionTokenizer, TrainCollator
 from nanojev.heads import DecisionModel
@@ -22,7 +22,7 @@ from pretrain.tokenize_shards import is_validation, validation_cutoff
 from pretrain.train import lr_at as pretrain_lr
 from tests.test_format import FakeTokenizer
 
-CONFIGS = sorted(Path("configs").glob("*.yaml"))
+CONFIGS = sorted([*Path("configs").glob("*.yaml"), *Path("legacy/configs").glob("*.yaml")])
 
 
 def keys(node, prefix=""):
@@ -51,7 +51,7 @@ def test_poc_and_full_differ_only_in_values():
 
 
 def test_poc_encoder_is_the_ettin_68m_shape():
-    encoder = load_config("configs/poc.yaml")["encoder"]
+    encoder = load_config("legacy/configs/poc.yaml")["encoder"]
     assert (encoder["hidden_size"], encoder["num_hidden_layers"]) == (512, 19)
 
 
@@ -80,7 +80,7 @@ def test_decision_schedule_ends_near_zero():
 
 
 def test_rlcd_stage_gets_a_real_share_of_the_learning_rate():
-    distill, rlcd = load_config("configs/poc.yaml")["decision"]["stages"]
+    distill, rlcd = load_config("legacy/configs/poc.yaml")["decision"]["stages"]
     mass = [
         sum(decision_lr(s, stage["steps"], stage["lr"]) for s in range(stage["steps"]))
         for stage in (distill, rlcd)

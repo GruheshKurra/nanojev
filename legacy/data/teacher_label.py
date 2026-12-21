@@ -3,7 +3,7 @@
 All synthetic questions are labelled, plus a sample of recast questions with gold labels. The gold sample is what
 data.calibrate uses to fit the teacher's temperature. Unordered options are shuffled per question to cancel position bias.
 
-Run in .venv-vllm: python -m data.teacher_label --config configs/poc.yaml
+Run in .venv-vllm: python -m legacy.data.teacher_label --config legacy/configs/poc.yaml
 """
 
 import argparse
@@ -21,7 +21,7 @@ MIN_LETTER_MASS = 0.5
 
 
 def select_questions(cfg):
-    from data.teacher import MAX_TEACHER_OPTIONS
+    from legacy.data.teacher import MAX_TEACHER_OPTIONS
 
     decisions = artifact_dir(cfg, "decisions")
     synthetic = [Question.from_json(r) for r in read_jsonl(decisions / "synthetic.jsonl")]
@@ -48,7 +48,7 @@ def teacher_order(q, rng):
 def label_with_teacher(cfg, teacher, questions):
     from vllm import SamplingParams
 
-    from data.teacher import LETTERS, chat_prompt, decision_prompt, load_teacher
+    from legacy.data.teacher import LETTERS, chat_prompt, decision_prompt, load_teacher
 
     llm = load_teacher(teacher)
     tokenizer = llm.get_tokenizer()

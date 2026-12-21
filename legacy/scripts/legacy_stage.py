@@ -16,8 +16,8 @@ def digest(path):
 
 def identity(config):
     # Include the actual working tree, including any uncommitted legacy changes.
-    paths = [Path("pyproject.toml"), Path("uv.lock"), Path("scripts/run_all.sh")]
-    for folder in ("nanojev", "pretrain", "data", "decision", "evals", "scripts"):
+    paths = [Path("pyproject.toml"), Path("uv.lock"), Path("legacy/scripts/run_all.sh")]
+    for folder in ("nanojev", "pretrain", "legacy/data", "decision", "legacy/evals", "legacy/scripts"):
         paths.extend(p for p in sorted(Path(folder).glob("*.py")) if not p.name.startswith("mini_"))
     sources = {str(p): digest(p) for p in paths}
     return {
@@ -171,7 +171,7 @@ def verify(config, stage=None, parent=None, skipped=False):
     cfg = yaml.safe_load(config.read_text())
     root, results = (Path(cfg["paths"][key]) for key in ("root", "results"))
     markers = root / "stage_done_v3"
-    stages = re.findall(r'^stage "([a-z0-9_]+)" ', Path("scripts/run_all.sh").read_text(), re.MULTILINE)
+    stages = re.findall(r'^stage "([a-z0-9_]+)" ', Path("legacy/scripts/run_all.sh").read_text(), re.MULTILINE)
     if not stages or len(stages) != len(set(stages)):
         raise ValueError("invalid legacy stage list")
     source = identity(config)

@@ -1,7 +1,7 @@
 """MLM pretraining from random initialisation. Resumes from latest.pt if it exists.
 
-Run: python -m pretrain.train --config configs/poc.yaml
-Throughput test only: python -m pretrain.train --config configs/poc.yaml --throughput_steps 200
+Run: python -m pretrain.train --config legacy/configs/poc.yaml
+Throughput test only: python -m pretrain.train --config legacy/configs/poc.yaml --throughput_steps 200
 """
 
 import argparse

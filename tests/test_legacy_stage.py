@@ -5,17 +5,17 @@ import json
 import pytest
 import yaml
 
-from scripts import check_gates, legacy_stage
-from scripts.legacy_stage import verify
+from legacy.scripts import check_gates, legacy_stage
+from legacy.scripts.legacy_stage import verify
 
 
 @pytest.fixture
 def legacy(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "scripts").mkdir()
-    for file in ("uv.lock", "pyproject.toml", "scripts/check_gates.py"):
+    (tmp_path / "legacy/scripts").mkdir(parents=True)
+    for file in ("uv.lock", "pyproject.toml", "legacy/scripts/check_gates.py"):
         (tmp_path / file).write_text("fixture")
-    (tmp_path / "scripts/run_all.sh").write_text(
+    (tmp_path / "legacy/scripts/run_all.sh").write_text(
         'stage "recast" foo\nstage "baseline_opendecider" bar\nstage "gate_a" baz\n'
     )
     root = tmp_path / "artifacts"
@@ -67,7 +67,7 @@ def test_legacy_rejects_stale_or_partial_roots(legacy, change):
     if change == "config":
         config.write_text(config.read_text() + "seed: 9\n")
     elif change == "source":
-        (config.parent / "scripts/check_gates.py").write_text("different source")
+        (config.parent / "legacy/scripts/check_gates.py").write_text("different source")
     elif change == "output":
         recast.write_text("changed")
     elif change == "extra":
@@ -96,9 +96,9 @@ def test_next_stage_resumes_in_place_and_seals_leftovers(legacy):
 def test_mini_scripts_do_not_change_legacy_identity(legacy):
     config, _, _ = legacy
     before = legacy_stage.identity(config)
-    (config.parent / "scripts/mini_watch.py").write_text("mini only")
+    (config.parent / "legacy/scripts/mini_watch.py").write_text("mini only")
     assert legacy_stage.identity(config) == before
-    (config.parent / "scripts/other.py").write_text("legacy")
+    (config.parent / "legacy/scripts/other.py").write_text("legacy")
     assert legacy_stage.identity(config) != before
 
 
@@ -149,7 +149,7 @@ def write(path, text="x"):
 def test_crashed_training_resumes_and_seals_in_place(legacy):
     config, _, results = legacy
     root = config.parent / "artifacts"
-    (config.parent / "scripts/run_all.sh").write_text(
+    (config.parent / "legacy/scripts/run_all.sh").write_text(
         'stage "train_control" a\nstage "td_finetune_control" b\nstage "eval_control" c\n'
     )
     parent = verify(config).split()[1]
@@ -178,7 +178,7 @@ def test_crashed_training_resumes_and_seals_in_place(legacy):
 def test_retried_jevbench_attempts_are_sealed(legacy):
     config, _, results = legacy
     root = config.parent / "artifacts"
-    (config.parent / "scripts/run_all.sh").write_text('stage "eval_control" c\n')
+    (config.parent / "legacy/scripts/run_all.sh").write_text('stage "eval_control" c\n')
     parent = verify(config).split()[1]
     write(root / "jevbench/control-1/partial.jsonl")
     assert verify(config).split()[0] == "0"

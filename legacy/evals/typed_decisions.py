@@ -1,11 +1,11 @@
 """typed-decisions test split, scored the same way as the benchmark's own scorer.
 
-Run: python -m evals.typed_decisions --config configs/poc.yaml --name general
+Run: python -m legacy.evals.typed_decisions --config legacy/configs/poc.yaml --name general
 """
 
 import argparse
 
-from evals.common import load_run
+from legacy.evals.common import load_run
 from nanojev.config import load_config, results_dir
 from nanojev.metrics import bootstrap_accuracy, score_mae, summarise
 from nanojev.predict import predict_probs

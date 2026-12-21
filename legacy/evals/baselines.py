@@ -2,7 +2,7 @@
 
 Each baseline runs in its own environment and shares the pinned reference scorer.
 
-Run: python -m evals.baselines --config configs/poc.yaml --system laya-td
+Run: python -m legacy.evals.baselines --config legacy/configs/poc.yaml --system laya-td
 """
 
 import argparse
@@ -12,7 +12,7 @@ from importlib.metadata import version
 from datasets import load_dataset
 from tqdm import tqdm
 
-from evals.typed_decisions import score_questions
+from legacy.evals.typed_decisions import score_questions
 from nanojev.config import load_config, results_dir
 from nanojev.format import gold_to_target
 from nanojev.scoring import SCORER_REVISION

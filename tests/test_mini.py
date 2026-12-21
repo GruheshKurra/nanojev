@@ -312,7 +312,7 @@ def test_sealed_predictions_cannot_be_rescored(monkeypatch, tmp_path):
 
 
 def test_legacy_gate_reads_the_gate_half_of_validation(monkeypatch):
-    from scripts import check_gates
+    from legacy.scripts import check_gates
 
     def validation(_, name):
         assert name == "decision_control_td.json"
@@ -323,7 +323,7 @@ def test_legacy_gate_reads_the_gate_half_of_validation(monkeypatch):
 
 
 def test_missing_tier_or_calibration_blocks_legacy(monkeypatch, tmp_path):
-    from data import calibrate, contamination
+    from legacy.data import calibrate, contamination
 
     with pytest.raises(ValueError):
         calibrate.fit_temperature([])

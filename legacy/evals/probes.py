@@ -3,14 +3,14 @@
 The eleven use the same two examples and the same pass rules as bench/probe.py in Luni/laya-jev-benchmark
 (Apache-2.0): three negation pairs, three renamed routing variants, five grounded facts.
 
-Run: python -m evals.probes --config configs/poc.yaml --name general
+Run: python -m legacy.evals.probes --config legacy/configs/poc.yaml --name general
 """
 
 import argparse
 import random
 from dataclasses import replace
 
-from evals.common import load_run
+from legacy.evals.common import load_run
 from nanojev.config import load_config, results_dir
 from nanojev.format import Option, Question, perturb_options, state_to_text
 from nanojev.predict import predict_probs

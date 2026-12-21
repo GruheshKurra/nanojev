@@ -4,7 +4,7 @@ Vocab is 50368, below 65536, so uint16 holds every id and 5B tokens take 10 GB o
 Documents are joined with [SEP]. A hash of each document decides whether it is validation, so a document
 that comes round again when a source restarts always lands on the same side.
 
-Run: python -m pretrain.tokenize_shards --config configs/poc.yaml
+Run: python -m pretrain.tokenize_shards --config legacy/configs/poc.yaml
 """
 
 import argparse

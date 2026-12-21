@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import torch
 
-from data.teacher_label import teacher_order
+from legacy.data.teacher_label import teacher_order
 from mini import corpus as source
 from mini.data import audit
 from nanojev.losses import estimator_variance, hard_cross_entropy, ranked_probability_score

@@ -3,7 +3,7 @@
 A local run is a smoke test and my own estimate. It is not an official JevBench score, because the sealed items are
 scored only by the maintainer. The numbers in jevbench_<name>.json are labelled that way.
 
-Run: python -m evals.jevbench_adapter --config configs/poc.yaml --name general
+Run: python -m legacy.evals.jevbench_adapter --config legacy/configs/poc.yaml --name general
 """
 
 import argparse
@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from evals.common import load_run
+from legacy.evals.common import load_run
 from nanojev.config import artifact_dir, load_config, results_dir
 from nanojev.format import Option, Question
 from nanojev.metrics import ece

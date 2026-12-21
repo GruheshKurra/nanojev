@@ -3,7 +3,7 @@
 Each recaster takes a row limit and an rng and returns Question objects. The instruction wording varies so the
 model cannot learn one fixed schema per source.
 
-Run: python -m data.recast --config configs/poc.yaml
+Run: python -m legacy.data.recast --config legacy/configs/poc.yaml
 """
 
 import argparse

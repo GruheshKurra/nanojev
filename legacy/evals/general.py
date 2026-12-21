@@ -1,6 +1,6 @@
 """Held-out general tasks: BANKING77 with all 77 labels, and PhishNChips core. Neither is used in training.
 
-Run: python -m evals.general --config configs/poc.yaml --name general
+Run: python -m legacy.evals.general --config legacy/configs/poc.yaml --name general
 """
 
 import argparse
@@ -8,7 +8,7 @@ import argparse
 from datasets import load_dataset
 from tqdm import tqdm
 
-from evals.common import load_run
+from legacy.evals.common import load_run
 from nanojev.config import load_config, results_dir
 from nanojev.format import Option, Question
 from nanojev.metrics import auroc, ece, score_one, summarise

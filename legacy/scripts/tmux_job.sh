@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start a command in a named tmux session with a log file.
-# Usage: scripts/tmux_job.sh poc scripts/run_all.sh configs/poc.yaml
+# Usage: legacy/scripts/tmux_job.sh poc legacy/scripts/run_all.sh legacy/configs/poc.yaml
 set -euo pipefail
 
 name=$1

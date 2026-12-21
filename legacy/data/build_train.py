@@ -2,14 +2,14 @@
 
 Questions with a contamination hit are dropped here, and data.contamination then checks the final files.
 
-Run: python -m data.build_train --config configs/poc.yaml
+Run: python -m legacy.data.build_train --config legacy/configs/poc.yaml
 """
 
 import argparse
 import collections
 import random
 
-from data.contamination import evaluation_ngrams, find_hits
+from legacy.data.contamination import evaluation_ngrams, find_hits
 from nanojev.config import artifact_dir, load_config, results_dir
 from nanojev.utils import read_jsonl, write_json, write_jsonl
 

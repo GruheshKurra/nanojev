@@ -2,7 +2,7 @@
 
 The GLUE probe freezes the encoder, mean-pools its output and fits logistic regression on top.
 
-Run: python -m pretrain.probe --config configs/poc.yaml
+Run: python -m pretrain.probe --config legacy/configs/poc.yaml
 """
 
 import argparse
