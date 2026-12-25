@@ -1,68 +1,80 @@
 # nanoJev
 
-A 17M-parameter text encoder pretrained from scratch on 1 billion tokens, then fine-tuned to answer typed questions (yes/no, multiple choice, score) with a probability for each option.
+**How much can a 17M-parameter encoder learn from a billion tokens?**
 
-**Status:** experiments ended December 2026. The code was written largely with Claude.
+I trained a small text encoder from scratch and asked it to assign probabilities to possible answers. On [Typed Decisions](https://huggingface.co/datasets/LocalLLaMA/typed-decisions), pretraining raised agreement with the teacher model from **59.6% to 70.3%**. But when I changed a written rule and kept the facts fixed, nanoJev got both answers right in just **1.1%** of pairs with the original question wording.
 
-## Results
+[Architecture](#architecture) · [Benchmarks](#benchmarks) · [Written rules](#written-rules) · [Run it](#run-it) · [Run index](results.tsv)
 
-### 1. Pretraining helps
+## Architecture
 
-Accuracy on [Typed Decisions](https://huggingface.co/datasets/LocalLLaMA/typed-decisions), mean ± standard deviation over three fine-tuning seeds:
+![Case, question and option markers pass through seven encoder layers. One shared head scores each option.](benchmarks/architecture.svg)
 
-| Model | Accuracy | KL after calibration (lower is better) |
+**Pretraining.** I mixed 900M tokens of FineWeb-Edu with 100M tokens of English Wikipedia, split the text into 1,024-token windows and masked 30% of tokens. Over 30,517 steps on one RTX 4090, [validation loss](benchmarks/evalval.md) fell from 10.884 to 2.797. Training took about 47 minutes.
+
+**Fine-tuning.** The [input formatter](nanojev/format.py) places an `[OPT]` marker before each answer. The [encoder](nanojev/model.py) reads the whole sequence. A [shared linear layer](nanojev/heads.py) turns each marker’s representation into a score. Training uses cross-entropy against the teacher’s probability distribution.
+
+**Inference.** A temperature fitted for each question type adjusts how concentrated the probabilities are. Softmax then distributes probability across the available options. The same head handles yes/no, multiple-choice and score questions.
+
+## Benchmarks
+
+![Validation agreement rises from 59.6% without pretraining to 70.3% at 1B tokens. Ettin reaches 76.9%.](benchmarks/accuracy.svg)
+
+Each encoder used the same fine-tuning recipe with three seeds. The table reports means over 600 validation questions, with the standard deviation across seeds for accuracy. Lower KL and Brier scores indicate closer agreement with the teacher’s probabilities.
+
+| Model | Accuracy | Calibrated KL ↓ | Calibrated Brier ↓ |
+|---|---:|---:|---:|
+| Uniform | 22.7% | 0.480 | 0.260 |
+| Class prior | 53.0% | 0.343 | 0.191 |
+| TF-IDF | 59.2% | 0.305 | 0.169 |
+| Random initialisation | 59.6 ± 1.4% | 0.299 | 0.170 |
+| 10M tokens | 60.3 ± 3.6% | 0.290 | 0.165 |
+| 100M tokens | 64.4 ± 2.2% | 0.279 | 0.159 |
+| 300M tokens | 67.9 ± 1.9% | 0.232 | 0.133 |
+| **nanoJev · 1B tokens** | **70.3 ± 3.2%** | **0.202** | **0.117** |
+| [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) · released weights | 76.9 ± 0.5% | 0.137 | 0.077 |
+
+The 1B model gained **10.7 percentage points** over random initialisation (95% interval 7.1–14.3) and trailed Ettin by **6.6 points** (4.0–9.3). Both encoders use the same architecture. The intervals reflect variation across sampled cases only.
+
+Calibration had mixed results. At 1B tokens, KL improved slightly from 0.203 to 0.202, while expected calibration error rose from 0.114 to 0.150.
+
+[Per-seed metrics](benchmarks/validation.csv) · [Raw and calibrated scores with bootstrap intervals](benchmarks/stage1-summary.md)
+
+## Written rules
+
+Typed Decisions contains no written policies. To test whether the model uses a rule, I built pairs where changing only the rule reverses the correct answer.
+
+![A £75 refund qualifies under a £100 limit and fails under a £50 limit.](benchmarks/rules.svg)
+
+Independent random guesses get both answers right 25% of the time. After ordinary fine-tuning, both models scored below 3% across 240 groups and three seeds.
+
+| Question wording | nanoJev 1B | Ettin-17M |
 |---|---:|---:|
-| TF-IDF baseline | 0.592 | 0.305 |
-| nanoJev, no pretraining | 0.596 ± 0.014 | 0.299 |
-| nanoJev, 10M tokens | 0.603 ± 0.036 | 0.290 |
-| nanoJev, 100M tokens | 0.644 ± 0.022 | 0.279 |
-| nanoJev, 300M tokens | 0.679 ± 0.019 | 0.232 |
-| **nanoJev, 1B tokens** | **0.703 ± 0.032** | **0.202** |
-| [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m), same architecture, released weights | 0.769 ± 0.005 | 0.137 |
+| Original | 1.1% | 2.1% |
+| Direct yes/no | 1.9% | 0.1% |
 
-With 1B tokens, nanoJev is 10.7 points better than with no pretraining (95% interval 7.1 to 14.3) and 6.6 points behind Ettin (4.0 to 9.3). The intervals cover which cases were sampled, not training seeds.
+### Does explicit practice help?
 
-### 2. It does not follow a written rule
+After a mixed-data pilot failed, I trained the models exclusively on generated policy questions. These are final-epoch development scores on 120 separate groups with one seed. The models did not take the 240-group test above.
 
-Typed Decisions contains no written policies, so a separate test asks whether a model uses one. The case stays the same, only the rule changes, and the right answer flips. A pair counts only if both answers are right. Random guessing scores 0.25 and ignoring the rule scores 0.
-
-**After normal fine-tuning** (240 test groups, three seeds):
-
-| Pairs with both answers right | nanoJev 1B | Ettin-17M |
-|---|---:|---:|
-| Original question | 0.011 | 0.021 |
-| Direct yes/no question | 0.019 | 0.001 |
-
-**After training on generated policy questions only** (no Typed Decisions questions, one seed). A first pilot that mixed both kinds of question also failed. These scores are on 120 separate groups written in the same style as the training questions. The test above was not run on these models.
-
-| Training | Questions | Steps | nanoJev 1B | Ettin-17M |
+| Training task | Questions | Steps | nanoJev 1B | Ettin-17M |
 |---|---:|---:|---:|---:|
-| Policy states a rule | 47,872 | 29,920 | 0.098 | 0.015 |
-| Control: policy states the outcome | 4,496 | 705 | 1.000 | not run |
+| Apply the rule | 47,872 | 29,920 | 9.8% | 1.5% |
+| Read the stated outcome | 4,496 | 705 | 100% | — |
 
-The control removes the need to compare the rule with the case, and nanoJev learned it with far less training. So the training code works, and the model can use an outcome it is given. Neither model learned to apply a rule to the facts of a case: both ended far below the 0.80 set in advance as "learned".
+When the policy gave the answer directly, nanoJev learned to use it. Applying a rule to the case remained well below the 80% target. The control used a shorter training schedule and fewer examples, so it cannot isolate the cause of the gap.
 
-### Limits
+[All policy scores and controls](benchmarks/policy.md) · [Development scores by epoch](benchmarks/diagnostics.csv)
 
-- Accuracy means agreement with a teacher model's answers, not correct business decisions.
-- These are validation scores. The same split picked the best epoch, so they are slightly optimistic. The test split was never read.
-- There is one pretraining run. The 10M, 100M and 300M models are checkpoints from inside it, not separately finished runs.
-- The policy-training result is one seed and one recipe. nanoJev 1B had begun to improve on number limits when training ended, so this does not show that a 17M encoder cannot learn rules.
-- For number limits, the case alone gives a partial clue to the answer. The pair score is not affected, but plain accuracy on those questions is.
-- Related work already covers models ignoring a supplied rule, and training on paired cases at 4B parameters. See the literature check in [BUILD.md](BUILD.md).
+## Limits
 
-## How it works
-
-1. **Data:** 900M tokens of FineWeb-Edu and 100M of English Wikipedia, cut into 1,024-token windows.
-2. **Pretraining:** hide 30% of the tokens and predict them. 30,517 steps took 47 minutes on one RTX 4090. Validation loss fell from 10.88 to 2.80.
-3. **Fine-tuning:** each option gets a marker token. A small head scores the markers. The loss is cross-entropy against the teacher's probabilities.
-4. **Evaluation:** the benchmark's own scoring formulas, a TF-IDF baseline, three fine-tuning seeds for the main results, and comparisons fixed before the results were seen.
-
-The encoder has 7 layers, width 256, 4 heads and 16.9M parameters, in the ModernBERT shape. With Ettin's released weights loaded, it gives the same outputs as the reference implementation on two test texts. All rented GPU time cost about 2 USD.
+- Accuracy measures agreement with a teacher model. The same validation split selected the best epoch, which can inflate scores. The test split remained untouched.
+- The 100M and 300M checkpoints come from one 1B run. The 10M run followed the same schedule for 305 steps separately.
+- The policy experiment covers one training recipe. Performance on numerical limits was still improving when training stopped. The case alone sometimes hints at the answer, but cannot solve both halves of a pair.
 
 ## Run it
 
-Weights and data are not in the repository.
+The repository includes code and [benchmark summaries](benchmarks/). Model weights, datasets and individual predictions are excluded. The commands below train fresh models and require data downloads. Use Bash 4 or later for the training script.
 
 ```bash
 uv sync                                                   # Linux with an NVIDIA GPU
@@ -89,7 +101,7 @@ python finetune.py --name diag-ettin --backbone ettin $FLAGS
 python told_control.py --name diag-told-1b --backbone runs/pt1b/final.pt --seed 9 --policy-only --epochs 5 --patience 99
 ```
 
-The code here is the final version. Some reported runs used slightly earlier versions, noted in [BUILD.md](BUILD.md).
+The reported runs used the code versions listed in [BUILD.md](BUILD.md).
 
 ## Files
 
@@ -102,5 +114,6 @@ The code here is the final version. Some reported runs used slightly earlier ver
 | `policytrain.py`, `told_control.py` | Policy training pairs and the control |
 | `nanojev/` | Encoder, option head, input format, losses and metrics |
 | `tests/` | Tests for the library, the policy test and the training pairs |
-| [BUILD.md](BUILD.md) | Full record of decisions, runs, problems and reviews |
-| [PRD.md](PRD.md) | The original, longer plan. Only its first run was done |
+| This README | [Results](#results), limitations and [how to run the code](#run-it) |
+| [BUILD.md](BUILD.md) | Implementation decisions, run history, problems and reviews |
+| [PRD.md](PRD.md) | Original goals and success criteria. Only the first run was completed. The staged plan was superseded on 22 December 2026. |

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="364" viewBox="0 0 920 364" font-family="Arial, sans-serif"><title>How nanoJev scores a question</title>
+<rect x="0" y="0" width="920" height="364" rx="16" fill="#f5f8fc"/>
+<text x="32" y="42" fill="#10223b" font-size="26" font-weight="700" text-anchor="start">How nanoJev scores a question</text>
+<text x="32" y="72" fill="#526581" font-size="17" font-weight="500" text-anchor="start">One forward pass encodes the case, question and all possible answers together.</text>
+<rect x="32" y="100" width="200" height="46" rx="10" fill="#10223b"/>
+<text x="132.0" y="130" fill="white" font-size="19" font-weight="700" text-anchor="middle">Case</text>
+<rect x="240" y="100" width="232" height="46" rx="10" fill="#10223b"/>
+<text x="356.0" y="130" fill="white" font-size="19" font-weight="700" text-anchor="middle">Question</text>
+<rect x="480" y="100" width="200" height="46" rx="10" fill="#00766b"/>
+<text x="580.0" y="130" fill="white" font-size="19" font-weight="700" text-anchor="middle">[OPT]  No</text>
+<rect x="688" y="100" width="200" height="46" rx="10" fill="#00766b"/>
+<text x="788.0" y="130" fill="white" font-size="19" font-weight="700" text-anchor="middle">[OPT]  Yes</text>
+<path fill="#526581" d="M130 147h4v15h5l-7 8 -7 -8h5z"/>
+<path fill="#526581" d="M354 147h4v15h5l-7 8 -7 -8h5z"/>
+<path fill="#526581" d="M578 147h4v15h5l-7 8 -7 -8h5z"/>
+<path fill="#526581" d="M786 147h4v15h5l-7 8 -7 -8h5z"/>
+<path fill="#526581" d="M578 242h4v15h5l-7 8 -7 -8h5z"/>
+<path fill="#526581" d="M786 242h4v15h5l-7 8 -7 -8h5z"/>
+<rect x="32" y="171" width="856" height="70" rx="10" fill="#dee6fb"/>
+<text x="52" y="201" fill="#4259bc" font-size="21" font-weight="700" text-anchor="start">ModernBERT encoder</text>
+<text x="52" y="225" fill="#10223b" font-size="16" font-weight="500" text-anchor="start">7 layers   /   width 256   /   4 attention heads</text>
+<rect x="493" y="185" width="44" height="42" rx="10" fill="#4259bc"/>
+<text x="515" y="213" fill="white" font-size="18" font-weight="700" text-anchor="middle">G</text>
+<rect x="548" y="185" width="44" height="42" rx="10" fill="white"/>
+<text x="570" y="213" fill="#4259bc" font-size="18" font-weight="700" text-anchor="middle">L</text>
+<rect x="603" y="185" width="44" height="42" rx="10" fill="white"/>
+<text x="625" y="213" fill="#4259bc" font-size="18" font-weight="700" text-anchor="middle">L</text>
+<rect x="658" y="185" width="44" height="42" rx="10" fill="#4259bc"/>
+<text x="680" y="213" fill="white" font-size="18" font-weight="700" text-anchor="middle">G</text>
+<rect x="713" y="185" width="44" height="42" rx="10" fill="white"/>
+<text x="735" y="213" fill="#4259bc" font-size="18" font-weight="700" text-anchor="middle">L</text>
+<rect x="768" y="185" width="44" height="42" rx="10" fill="white"/>
+<text x="790" y="213" fill="#4259bc" font-size="18" font-weight="700" text-anchor="middle">L</text>
+<rect x="823" y="185" width="44" height="42" rx="10" fill="#4259bc"/>
+<text x="845" y="213" fill="white" font-size="18" font-weight="700" text-anchor="middle">G</text>
+<text x="32" y="287" fill="#526581" font-size="17" font-weight="500" text-anchor="start">G   Global attention        L   Local attention</text>
+<text x="32" y="329" fill="#10223b" font-size="18" font-weight="700" text-anchor="start">Shared linear head → temperature → softmax</text>
+<rect x="480" y="268" width="200" height="72" rx="10" fill="#d2efe9"/>
+<text x="580" y="295" fill="#00766b" font-size="16" font-weight="500" text-anchor="middle">Marker score</text>
+<text x="580" y="324" fill="#00766b" font-size="21" font-weight="700" text-anchor="middle">P(No)</text>
+<rect x="688" y="268" width="200" height="72" rx="10" fill="#d2efe9"/>
+<text x="788" y="295" fill="#00766b" font-size="16" font-weight="500" text-anchor="middle">Marker score</text>
+<text x="788" y="324" fill="#00766b" font-size="21" font-weight="700" text-anchor="middle">P(Yes)</text>
+</svg>
