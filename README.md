@@ -34,7 +34,9 @@ Each encoder used the same fine-tuning recipe with three seeds. The table report
 | **nanoJev · 1B tokens** | **70.3 ± 3.2%** | **0.202** | **0.117** |
 | [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m) · released weights | 76.9 ± 0.5% | 0.137 | 0.077 |
 
-The 1B model gained **10.7 percentage points** over random initialisation (95% interval 7.1–14.3) and trailed Ettin by **6.6 points** (4.0–9.3). Both encoders use the same architecture. The intervals reflect variation across sampled cases only.
+**Both encoders have about 17 million parameters.** I pretrained nanoJev on 1 billion tokens. [Ettin-17M](https://huggingface.co/jhu-clsp/ettin-encoder-17m#training-details) was pretrained on roughly 2 trillion tokens, about 2,000 times as many. The training data and schedules also differed, so this comparison cannot isolate the effect of token count.
+
+After 1 billion tokens, nanoJev gained **10.7 percentage points** over random initialisation (95% interval 7.1–14.3) and trailed Ettin by **6.6 points** (4.0–9.3). The intervals reflect variation across sampled cases only.
 
 Calibration had mixed results. At 1B tokens, KL improved slightly from 0.203 to 0.202, while expected calibration error rose from 0.114 to 0.150.
 
