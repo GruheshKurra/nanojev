@@ -1,0 +1,44 @@
+# Only publish the README and benchmark reports from the Markdown files.
+*.[mM][dD]
+!/README.md
+!/benchmarks/evalval.md
+!/benchmarks/policy.md
+!/benchmarks/stage1-summary.md
+.agents/
+.claude/
+.codex/
+.cursor/
+.github/copilot-instructions.md
+prompts/
+notes/
+reviews/
+scratch/
+.env
+.env.*
+*.pem
+*.key
+
+# Local environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Data, model weights and experiment logs
+data/
+checkpoints/
+runs/
+trackio/
+wandb/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.log
+
+# Retired README illustrations
+/benchmarks/accuracy.svg
+/benchmarks/architecture.svg
+/benchmarks/rules.svg
